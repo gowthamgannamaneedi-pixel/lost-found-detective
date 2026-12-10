@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  backend:
+    name: Back end (lint, types, tests, audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,10 +24,13 @@ jobs:
         run: ruff check . && ruff format --check .
       - name: Type check (mypy --strict)
         run: mypy
-      - name: Tests with coverage
+      - name: Tests with coverage (API, agents, security, accessibility)
         run: pytest -q --cov --cov-report=term --cov-fail-under=85
+      - name: Audit runtime dependencies for known vulnerabilities
+        run: pip-audit -r requirements.txt
 
   frontend:
+    name: Front end (lint, types, tests, audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,5 +39,11 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - name: Lint front end (ESLint)
+      - name: Lint (ESLint)
         run: npm run lint
+      - name: Type check JSDoc (tsc --checkJs)
+        run: npm run typecheck
+      - name: Unit tests (node --test)
+        run: npm test
+      - name: Audit dependencies for known vulnerabilities
+        run: npm audit --audit-level=high

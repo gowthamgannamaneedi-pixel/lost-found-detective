@@ -27,4 +27,12 @@ export default [
       ],
     },
   },
+  {
+    files: ["tests/js/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: { ...globals.node, localStorage: "writable" },
+    },
+  },
 ];

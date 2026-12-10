@@ -17,11 +17,11 @@ answer grading), **Firestore** (storage) and **Cloud Run** (hosting).
 |---|---|
 | **Problem alignment** | Every part of the brief is an agent: images + text + time + place matching (`app/matching.py`, Gemini re-rank), ownership questions (`VerificationAgent`), notifications (`NotificationAgent`), recovery (`RecoveryAgent`, pickup-code handover). Each case page shows an **agent activity timeline** of what each agent did. |
 | **Google services** | Gemini 2.5 Flash for photo understanding, photo autofill, re-ranking, question writing and answer grading (`app/ai.py`); Firestore storage with server-side COUNT aggregations (`app/storage.py`); Cloud Run-ready Dockerfile. |
-| **Security** | Hashed manage tokens and pickup codes (constant-time compare), per-case and per-handover **brute-force lockouts**, request size cap before reading the body, image byte sniffing, strict CSP and headers, per-IP rate limit, prompt-injection guard, secret-leak check on generated questions, contacts shared only after verification. Ruff's bandit (`S`) rules run in CI. |
+| **Security** | Hashed manage tokens and pickup codes (constant-time compare), per-case and per-handover **brute-force lockouts**, request size cap before reading the body, image byte sniffing, strict CSP and headers, per-IP rate limit, prompt-injection guard, secret-leak check on generated questions, contacts shared only after verification. CI runs Ruff's bandit (`S`) rules, `pip-audit` and `npm audit` on every push; Dependabot opens weekly update PRs; see `SECURITY.md`. |
 | **Efficiency** | Cheap deterministic scoring first; Gemini only re-ranks the top 5. Gemini calls have a timeout and heuristic fallback. Stats are cached for 5 s and cleared on writes; Firestore counts are server-side. Gzip responses, year-long immutable caching for versioned assets, no front-end framework (no build, ~30 KB JS). Polling pauses in background tabs. |
-| **Testing** | 61 pytest tests: agent and workflow unit tests, scoring signals, full API flows, security (lockouts, size limits, headers), AI parsing with a fake Gemini client. 93% coverage, enforced (`--cov-fail-under=85`) on every push by GitHub Actions (`.github/workflows/ci.yml`). |
-| **Accessibility** | Landmarks, skip link, labelled fields, ARIA tabs with arrow keys, `aria-live` updates, error summary that links to each invalid field, `aria-busy` on long actions, 44 px targets, WCAG AA contrast in both themes, reduced motion. |
-| **Code quality** | One class per agent, a thin `Workflow` coordinator, routes split by resource, typed response models, one error class per failure, all user-facing text in `app/messages.py`, no magic numbers. `Repository` and `AIProvider` protocols make storage and AI swappable. The front end is split into ES modules with JSDoc. CI enforces `mypy --strict`, `ruff` (docstrings, complexity ≤ 8, bandit security rules), formatting, and ESLint for the front end (complexity ≤ 8, no `innerHTML`). |
+| **Testing** | 84 pytest tests: agent and workflow unit tests, scoring signals, full API flows, security (lockouts, size limits, headers), AI parsing with a fake Gemini client, and automated accessibility checks. 24 front-end unit tests (`node --test`, no extra dependencies) for the API client, saved cases and flow rules. 93% back-end coverage, enforced (`--cov-fail-under=85`) on every push by GitHub Actions (`.github/workflows/ci.yml`). |
+| **Accessibility** | Landmarks, skip link, labelled fields, ARIA tabs with arrow keys, `aria-live` updates, error summary that links to each invalid field, `aria-busy` on long actions, 44 px targets, WCAG AA contrast in both themes, reduced motion. `tests/test_accessibility.py` checks labels, ARIA references, the tab pattern, zoom and colour contrast on every push. |
+| **Code quality** | One class per agent, a thin `Workflow` coordinator, routes split by resource, typed response models, one error class per failure, all user-facing text in `app/messages.py`, no magic numbers. `Repository` and `AIProvider` protocols make storage and AI swappable. The front end is split into ES modules with JSDoc, with pure flow rules in `static/js/rules.js`. CI enforces `mypy --strict`, `ruff` (docstrings, complexity ≤ 8, bandit security rules) and formatting for Python, and ESLint (complexity ≤ 8, no `innerHTML`) plus TypeScript checking of the JSDoc types (`tsc --checkJs`) for JavaScript. |
 
 ## The agentic workflow
 
@@ -82,6 +82,10 @@ static/
   js/api.js       the only module that calls the server
   js/store.js     cases saved on this device
   js/dom.js       safe DOM helpers (text only, never HTML)
+  js/rules.js     pure flow rules (who acts next, dates, scores), unit tested
+tests/
+  test_*.py       pytest: API, agents, workflow, matching, AI, security, accessibility
+  js/*.test.js    node --test: API client, saved cases, flow rules
 ```
 
 If Gemini is not configured, times out or fails, every agent falls back to a
@@ -106,6 +110,8 @@ deterministic heuristic, so the app keeps working.
 Semantic landmarks, skip link, labelled fields with hints, ARIA tabs with
 keyboard support, `aria-live` status messages, focus moved to errors and results,
 44 px touch targets, visible focus ring, dark mode, reduced motion.
+These are tested automatically in `tests/test_accessibility.py` (labels, ARIA
+references, tab pattern, zoom allowed, WCAG AA contrast in both themes).
 
 ## Run locally
 
@@ -114,7 +120,7 @@ python -m venv .venv
 .venv/Scripts/activate          # Windows;  source .venv/bin/activate on macOS/Linux
 pip install -r requirements-dev.txt
 ruff check . && mypy && pytest --cov
-npm ci && npm run lint          # front-end lint (optional)
+npm ci && npm run check         # front end: ESLint, tsc --checkJs, unit tests
 uvicorn app.main:app --reload --port 8080
 ```
 

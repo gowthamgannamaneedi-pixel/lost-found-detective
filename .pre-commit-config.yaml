@@ -1,0 +1,21 @@
+# Run the same checks as CI before each commit: `pip install pre-commit && pre-commit install`.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy --strict
+        entry: mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: frontend
+        name: ESLint, tsc --checkJs and unit tests
+        entry: npm run check
+        language: system
+        files: ^(static/js|tests/js)/
+        pass_filenames: false

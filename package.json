@@ -2,13 +2,20 @@
   "name": "lost-found-detective-frontend",
   "private": true,
   "type": "module",
-  "description": "Lint tooling for the static front end (no build step).",
+  "description": "Lint, type-check and unit-test tooling for the static front end (no build step).",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "lint": "eslint static/js"
+    "lint": "eslint static/js tests/js",
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test --experimental-test-coverage \"tests/js/*.test.js\"",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
-    "@eslint/js": "9.17.0",
-    "eslint": "9.17.0",
-    "globals": "15.14.0"
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "15.14.0",
+    "typescript": "5.7.2"
   }
 }

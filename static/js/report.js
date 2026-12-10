@@ -7,6 +7,7 @@ import { api } from "./api.js";
 import { refreshStats } from "./board.js";
 import { openCase } from "./case-view.js";
 import { $, announce, el, plural, prefersReducedMotion, replayAnimation, withBusyButton } from "./dom.js";
+import { toLocalInputValue } from "./rules.js";
 import { saveCase } from "./store.js";
 import { selectTab } from "./tabs.js";
 
@@ -49,9 +50,7 @@ function setPreview(file) {
 
 /** Default "when" to now, which is also the latest allowed time. */
 function defaultWhen() {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  const local = now.toISOString().slice(0, 16);
+  const local = toLocalInputValue(new Date());
   $("#occurred_at").value = local;
   $("#occurred_at").max = local;
 }
@@ -67,7 +66,7 @@ async function autofill() {
     try {
       const data = await api("/api/autofill", { method: "POST", form: body });
       for (const [id, value] of Object.entries({ title: data.title, category: data.category, description: data.description })) {
-        const field = document.getElementById(id);
+        const field = /** @type {HTMLInputElement} */ (document.getElementById(id));
         field.value = value;
         replayAnimation(field, "ai-filled");
       }
@@ -164,7 +163,7 @@ function resetForm() {
 /** @returns {FormData} the form's data, ready to send */
 function reportData() {
   const data = new FormData(form());
-  data.set("occurred_at", new Date(data.get("occurred_at")).toISOString());
+  data.set("occurred_at", new Date(String(data.get("occurred_at"))).toISOString());
   if (!photoInput().files.length) data.delete("image");
   return data;
 }
@@ -228,8 +227,8 @@ export function initReport() {
   });
   $("#autofill").addEventListener("click", autofill);
   $("#use-location").addEventListener("click", useLocation);
-  for (const button of document.querySelectorAll("[data-start]")) {
-    button.addEventListener("click", () => startReport(button.dataset.start));
+  for (const button of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-start]"))) {
+    button.addEventListener("click", () => startReport(button.dataset.start === "found" ? "found" : "lost"));
   }
   syncKind();
   defaultWhen();

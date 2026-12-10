@@ -8,9 +8,11 @@
 const ANNOUNCE_DELAY_MS = 30;
 
 /**
- * Find the first element matching a CSS selector.
+ * Find the first element matching a CSS selector. Every selector used by the app
+ * names an element in index.html, so callers treat the result as present.
+ * The result is typed loosely because selectors pick inputs, forms and buttons alike.
  * @param {string} selector
- * @returns {HTMLElement}
+ * @returns {any}
  */
 export const $ = (selector) => document.querySelector(selector);
 
@@ -37,9 +39,9 @@ export function el(tag, props = {}, ...children) {
  * @param {unknown} value
  */
 function setProp(node, key, value) {
-  if (key === "class") node.className = value;
-  else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-  else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : value);
+  if (key === "class") node.className = String(value);
+  else if (key.startsWith("on")) node.addEventListener(key.slice(2), /** @type {EventListener} */ (value));
+  else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : String(value));
 }
 
 /**

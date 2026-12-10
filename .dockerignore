@@ -10,3 +10,8 @@ node_modules
 package.json
 package-lock.json
 eslint.config.js
+jsconfig.json
+.github
+.editorconfig
+.pre-commit-config.yaml
+SECURITY.md

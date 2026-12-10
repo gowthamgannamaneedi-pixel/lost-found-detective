@@ -3,7 +3,8 @@
  * @module tabs
  */
 
-const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+/** @returns {HTMLElement[]} the tab buttons, in order */
+const tabs = () => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[role="tab"]'))];
 
 /** @type {Record<string, () => void>} */
 let onShow = {};

@@ -7,6 +7,7 @@
 import { api, casePath } from "./api.js";
 import { refreshStats } from "./board.js";
 import { $, announce, el, formatDate } from "./dom.js";
+import { confidencePercent, nextAction } from "./rules.js";
 import { loadCases } from "./store.js";
 import { selectTab } from "./tabs.js";
 
@@ -45,7 +46,7 @@ async function safely(task) {
   }
 }
 
-/** @param {object} match @returns {HTMLFormElement} */
+/** @param {object} match @returns {HTMLElement} the form */
 function answersForm(match) {
   const fields = match.questions.map((question, i) => {
     const id = `a-${match.id}-${i}`;
@@ -75,7 +76,7 @@ function answersForm(match) {
   return form;
 }
 
-/** @param {object} match @returns {HTMLFormElement} */
+/** @param {object} match @returns {HTMLElement} the form */
 function pickupForm(match) {
   const id = `pickup-${match.id}`;
   const form = el(
@@ -125,18 +126,26 @@ function showPickupCode(code) {
  * @returns {HTMLElement|null}
  */
 function nextStep(match, me) {
-  if (me.kind === "lost" && match.status === "proposed") {
-    const claim = () =>
-      safely(async () => {
-        announce("Preparing ownership questions…");
-        await act(["matches", match.id, "verify"]);
-        announce("Answer the questions to prove the item is yours.");
-      });
-    return el("button", { class: "btn btn-primary", type: "button", onclick: claim }, "This is mine: verify");
-  }
-  if (me.kind === "lost" && match.status === "verifying") return answersForm(match);
-  if (me.kind === "found" && match.status === "verified") return pickupForm(match);
+  const action = nextAction(me.kind, match.status);
+  if (action === "claim") return claimButton(match);
+  if (action === "answer") return answersForm(match);
+  if (action === "handover") return pickupForm(match);
   return null;
+}
+
+/**
+ * The owner's "This is mine" button, which asks the Verification agent for questions.
+ * @param {object} match
+ * @returns {HTMLElement}
+ */
+function claimButton(match) {
+  const claim = () =>
+    safely(async () => {
+      announce("Preparing ownership questions…");
+      await act(["matches", match.id, "verify"]);
+      announce("Answer the questions to prove the item is yours.");
+    });
+  return el("button", { class: "btn btn-primary", type: "button", onclick: claim }, "This is mine: verify");
 }
 
 /**
@@ -147,7 +156,7 @@ function nextStep(match, me) {
  */
 function matchCard(match, me) {
   const other = match.counterpart;
-  const pct = Math.round(match.score * 100);
+  const pct = confidencePercent(match.score);
   const fill = el("span");
   fill.style.width = `${pct}%`; // CSSOM styles are allowed by the CSP; inline style attributes are not
   return el(

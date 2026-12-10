@@ -37,7 +37,7 @@ function countTo(node, from, to) {
 export async function refreshStats() {
   try {
     const stats = await api("/api/stats");
-    for (const node of document.querySelectorAll("[data-stat]")) {
+    for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-stat]"))) {
       const key = node.dataset.stat;
       const value = Number(stats[key]) || 0;
       const before = shown[key];

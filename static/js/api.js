@@ -42,6 +42,7 @@ export async function api(path, { method = "GET", body, form, token } = {}) {
  * @returns {Record<string, string>}
  */
 function headersFor(body, token) {
+  /** @type {Record<string, string>} */
   const headers = {};
   if (token) headers["X-Manage-Token"] = token;
   if (body) headers["Content-Type"] = "application/json";
@@ -61,7 +62,7 @@ function errorFrom(status, data) {
   const details = Array.isArray(data.detail) ? data.detail : undefined;
   const message = details
     ? details.map((d) => `${d.field}: ${d.message}`).join("\n")
-    : data.detail || `Request failed (${status})`;
+    : String(data.detail || `Request failed (${status})`);
   return new ApiError(message, status, details);
 }
 
