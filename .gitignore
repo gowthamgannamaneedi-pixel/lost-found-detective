@@ -5,3 +5,6 @@ __pycache__/
 .env
 node_modules/
 .claude/
+.coverage
+htmlcov/
+.ruff_cache/
