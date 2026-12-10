@@ -45,12 +45,28 @@ def test_heuristic_questions_do_not_leak():
 
 
 def test_gemini_questions_that_leak_are_dropped():
-    ai = fake_gemini({"questions": ["Is there a golden retriever photo?", "What is inside the wallet?"]})
-    assert ai.questions(FOUND) == ["What is inside the wallet?"]
+    ai = fake_gemini({"items": [
+        {"question": "Is there a golden retriever in it?", "answer": "golden retriever photo"},
+        {"question": "What card is inside the wallet?", "answer": "a metro card"},
+        {"question": "What photo is inside?", "answer": "golden retriever"},
+    ]})
+    # The first two contain words from their own answers, so they are dropped.
+    assert ai.questions(FOUND) == ["What photo is inside?"]
+
+
+def test_gemini_questions_may_name_where_to_look():
+    found = FOUND.model_copy(update={"hidden_details": "lock screen shows the Charminar"})
+    ai = fake_gemini({"items": [{"question": "What is on the lock screen?", "answer": "the Charminar"}]})
+    assert ai.questions(found) == ["What is on the lock screen?"]
 
 
 def test_gemini_questions_all_leaky_fall_back():
-    ai = fake_gemini({"questions": ["Is there a metro card?"]})
+    ai = fake_gemini({"items": [{"question": "Is there a metro card?", "answer": "metro card"}]})
+    assert ai.questions(FOUND) == HeuristicAI().questions(FOUND)
+
+
+def test_gemini_questions_without_answers_are_rejected():
+    ai = fake_gemini({"items": [{"question": "What is inside?"}]})
     assert ai.questions(FOUND) == HeuristicAI().questions(FOUND)
 
 

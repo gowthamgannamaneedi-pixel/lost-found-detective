@@ -65,8 +65,17 @@ def hidden_only_tokens(found: Item) -> set[str]:
     return tokens(found.hidden_details) - item_text(found) - tokens(found.location_name)
 
 
-def leaks_secret(question: str, found: Item) -> bool:
-    return bool(tokens(question) & hidden_only_tokens(found))
+def leaks_secret(question: str, found: Item, answer: str | None = None) -> bool:
+    """True if the question gives away the answer.
+
+    With a model-supplied `answer`, only the answer's own secret words count, so
+    "What is on the lock screen?" is fine when the answer is "a Charminar photo".
+    Without one, any secret-only word counts (strict).
+    """
+    secret = hidden_only_tokens(found)
+    if answer is not None:
+        secret = (tokens(answer) & secret) or tokens(answer) - item_text(found)
+    return bool(tokens(question) & secret)
 
 
 class HeuristicAI:
@@ -200,16 +209,23 @@ class GeminiAI:
         prompt = (
             "A finder recorded SECRET details about a found item that only the real "
             "owner would know. Write 2 or 3 short questions the real owner could answer "
-            "from those details. Never reveal, quote or hint at the secret details or "
-            'their answers. Shape: {"questions": [string]}\n'
+            "from those details, each with its short expected answer. A question may "
+            "name WHERE to look (e.g. 'the lock screen', 'the back') but must never "
+            "contain or hint at the answer itself. Shape: "
+            '{"items": [{"question": string, "answer": string}]}\n'
             f"{_report(found)}\n<report>SECRET: {json.dumps(found.hidden_details)}</report>"
         )
         try:
             data = self._ask(prompt)
-            qs = [str(q).strip()[:200] for q in data.get("questions", []) if str(q).strip()]
-            safe = [q for q in qs if not leaks_secret(q, found)]
+            safe = []
+            for entry in data.get("items", []):
+                question = str(entry.get("question", "")).strip()[:200]
+                answer = str(entry.get("answer", "")).strip()
+                if question and answer and not leaks_secret(question, found, answer):
+                    safe.append(question)
             if safe:
                 return safe[:3]
+            log.warning("gemini questions all rejected as leaking; using fallback")
         except Exception as exc:
             log.warning("gemini questions failed, using fallback: %s", exc)
         return self._fallback.questions(found)
