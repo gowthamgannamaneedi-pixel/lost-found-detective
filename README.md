@@ -1,5 +1,7 @@
 # Lost & Found Detective
 
+**Live demo: https://lostfounddetective.vercel.app**
+
 An AI-powered lost-and-found platform. People report lost or found items with a
 description, place, time and an optional photo. A small team of agents then
 **matches** lost and found reports, **verifies ownership** with questions only
