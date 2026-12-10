@@ -17,7 +17,7 @@ impact you expect. We aim to reply within three working days.
 | Malicious uploads | Images are checked by their bytes (JPEG, PNG, WebP), capped at 5 MB and never stored | `app/security.py`, `app/routes/items.py` |
 | Abuse and resource exhaustion | Per-IP rate limit; oversized requests refused before the body is read | `app/security.py` |
 | Cross-site scripting | Strict Content-Security-Policy (`script-src 'self'`); the front end only writes text (`textContent`), and ESLint forbids `innerHTML` | `app/security.py`, `eslint.config.js` |
-| Vulnerable dependencies | `pip-audit` and `npm audit` run in CI on every push; Dependabot opens weekly update PRs | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
+| Vulnerable dependencies | Exact version pins; `pip-audit` and `npm audit` fail CI on every push if a known vulnerability appears | `requirements.txt`, `package-lock.json`, `.github/workflows/ci.yml` |
 | Secrets in the repository | The Gemini key comes from the environment (Secret Manager on Cloud Run); `.env` files are git-ignored | `app/config.py`, `.gitignore` |
 
 The container runs as an unprivileged user (`Dockerfile`).
