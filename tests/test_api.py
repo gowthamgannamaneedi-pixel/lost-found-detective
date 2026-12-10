@@ -225,3 +225,22 @@ def test_autofill_rejects_non_images(client):
     response = client.post("/api/autofill", files={"image": ("b.png", b"not an image", "image/png")})
     assert response.status_code == 415
     assert client.post("/api/autofill").status_code == 422
+
+
+def test_stats_follow_the_case_lifecycle(client):
+    assert client.get("/api/stats").json() == {"open_lost": 0, "open_found": 0, "matches": 0, "reunited": 0}
+    lost = report(client, lost_form())
+    found = report(client, found_form())
+    assert client.get("/api/stats").json() == {"open_lost": 1, "open_found": 1, "matches": 1, "reunited": 0}
+
+    match = case(client, lost["item"]["id"], lost["manage_token"]).json()["matches"][0]
+    base = f"/api/cases/{lost['item']['id']}/matches/{match['id']}"
+    auth = {"X-Manage-Token": lost["manage_token"]}
+    client.post(f"{base}/verify", headers=auth)
+    code = client.post(f"{base}/answers", headers=auth, json={"answers": ["metro card, golden retriever dog photo"]}).json()["pickup_code"]
+    client.post(
+        f"/api/cases/{found['item']['id']}/matches/{match['id']}/pickup",
+        headers={"X-Manage-Token": found["manage_token"]},
+        json={"pickup_code": code},
+    )
+    assert client.get("/api/stats").json() == {"open_lost": 0, "open_found": 0, "matches": 1, "reunited": 1}

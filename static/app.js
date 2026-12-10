@@ -207,6 +207,7 @@ reportForm.addEventListener("submit", async (event) => {
     const data = await api("/api/items", { method: "POST", form });
     saveCase({ id: data.item.id, token: data.manage_token, title: data.item.title, kind: data.item.kind });
     renderReportResult(data);
+    refreshStats();
     reportForm.reset();
     setPreview(null);
     syncAutofill();
@@ -414,12 +415,52 @@ function pickupForm(match) {
       });
       await openCase(currentCase.id, currentCase.token);
       announce("Handover confirmed. Case closed.");
+      refreshStats();
     } catch (error) {
       announce(error.message);
     }
   });
   return form;
 }
+
+// ---------- live case board ----------
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const shownStats = {};
+
+function countTo(node, from, to) {
+  if (reduceMotion || from === to) { node.textContent = String(to); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 700);
+    node.textContent = String(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+async function refreshStats() {
+  try {
+    const stats = await api("/api/stats");
+    for (const node of document.querySelectorAll("[data-stat]")) {
+      const key = node.dataset.stat;
+      const value = Number(stats[key]) || 0;
+      const before = shownStats[key];
+      countTo(node, before ?? 0, value);
+      if (before !== undefined && before !== value) {
+        const tile = node.closest(".tile");
+        tile.classList.remove("bump");
+        void tile.offsetWidth;
+        tile.classList.add("bump");
+      }
+      shownStats[key] = value;
+    }
+    $("#board-updated").textContent = `Updated ${new Date().toLocaleTimeString(undefined, { timeStyle: "short" })}`;
+  } catch { /* the board is a nice-to-have; ignore failures */ }
+}
+
+refreshStats();
+setInterval(() => { if (!document.hidden) refreshStats(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStats(); });
 
 // ---------- start ----------
 api("/api/info")

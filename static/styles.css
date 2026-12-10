@@ -167,6 +167,39 @@ body {
 .i3 { color: var(--violet); background: color-mix(in srgb, var(--violet) 18%, transparent); }
 .i4 { color: var(--coral); background: color-mix(in srgb, var(--coral) 16%, transparent); }
 
+/* ===== Live case board ===== */
+.board { padding-bottom: 40px; }
+.board-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 4px; }
+.board-head .section-title { margin: 8px 0; }
+.live-badge {
+  display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 999px;
+  font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, transparent);
+}
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); animation: pulse 1.8s ease-out infinite; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.board-updated { color: var(--muted); font-size: .85rem; }
+.board-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 12px 0 0; }
+.tile {
+  position: relative; overflow: hidden; padding: 20px 20px 18px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.tile::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent);
+}
+.tile dt { color: var(--muted); font-size: .9rem; font-weight: 600; }
+.tile dd { margin: 6px 0 0; font-size: 2.4rem; font-weight: 800; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.t-lost { --accent: var(--coral); }
+.t-found { --accent: var(--mint); }
+.t-match { --accent: var(--amber); }
+.t-reunited { --accent: var(--violet); }
+.tile.bump dd { animation: bump .6s ease-out; }
+@keyframes bump { 40% { transform: scale(1.15); } }
+@media (max-width: 860px) { .board-grid { grid-template-columns: 1fr 1fr; } }
+
 /* ===== App shell ===== */
 .app-shell { padding-bottom: 48px; scroll-margin-top: 80px; }
 .tabs {

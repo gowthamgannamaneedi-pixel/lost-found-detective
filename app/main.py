@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -32,6 +33,7 @@ from .security import RateLimiter, RateLimitMiddleware, SecurityHeadersMiddlewar
 from .storage import Repository, build_repository
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+STATS_TTL_S = 5.0
 TokenHeader = Annotated[str | None, Header(alias="X-Manage-Token")]
 
 
@@ -114,6 +116,17 @@ def create_app(
             raise HTTPException(415, detail="Image must be a JPEG, PNG or WebP file.")
         return data, mime
 
+    stats_cache: dict = {"at": 0.0, "data": None}
+
+    @app.get("/api/stats")
+    def stats() -> dict:
+        """Live counts for the case board, cached briefly so polling stays cheap."""
+        now = time.monotonic()
+        if stats_cache["data"] is None or now - stats_cache["at"] > STATS_TTL_S:
+            stats_cache["data"] = repo.counts()
+            stats_cache["at"] = now
+        return stats_cache["data"]
+
     @app.post("/api/autofill")
     def autofill(image: Annotated[UploadFile, File()]) -> dict:
         """Suggest title, category and description from a photo. Nothing is stored."""
@@ -159,6 +172,7 @@ def create_app(
 
         data, mime = read_image(image) if image is not None and image.filename else (None, None)
         result = wf.report(report, data, mime)
+        stats_cache["data"] = None
         return {
             "item": PublicItem.of(result.item).model_dump(mode="json"),
             "manage_token": result.token,
@@ -207,12 +221,14 @@ def create_app(
     def submit_answers(item_id: str, match_id: str, body: AnswersIn, token: TokenHeader = None) -> dict:
         me = wf.authorize(item_id, token)
         match, code = wf.submit_answers(match_id, me, body.answers)
+        stats_cache["data"] = None
         return {"status": match.status.value, "feedback": match.feedback, "pickup_code": code}
 
     @app.post("/api/cases/{item_id}/matches/{match_id}/pickup")
     def confirm_pickup(item_id: str, match_id: str, body: PickupIn, token: TokenHeader = None) -> dict:
         me = wf.authorize(item_id, token)
         match = wf.confirm_pickup(match_id, me, body.pickup_code)
+        stats_cache["data"] = None
         return {"status": match.status.value}
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

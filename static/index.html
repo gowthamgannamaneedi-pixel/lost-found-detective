@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#0b0d1f">
   <title>Lost &amp; Found Detective</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23f5b942' stroke-width='3.5'/%3E%3Cpath d='M19 19l8 8' stroke='%23f5b942' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/styles.css?v=4">
-  <script src="/static/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <script src="/static/app.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -76,6 +76,20 @@
         <p>Contacts are shared, and a one-time pickup code confirms the handover.</p>
       </li>
     </ol>
+  </section>
+
+  <section class="wrap board" aria-labelledby="board-title">
+    <div class="board-head">
+      <h2 id="board-title" class="section-title">Live case board</h2>
+      <span class="live-badge"><span class="pulse" aria-hidden="true"></span>Live</span>
+      <span class="board-updated" id="board-updated"></span>
+    </div>
+    <dl class="board-grid">
+      <div class="tile t-lost"><dt>Open lost reports</dt><dd data-stat="open_lost">–</dd></div>
+      <div class="tile t-found"><dt>Found items waiting</dt><dd data-stat="open_found">–</dd></div>
+      <div class="tile t-match"><dt>Matches made</dt><dd data-stat="matches">–</dd></div>
+      <div class="tile t-reunited"><dt>Items reunited</dt><dd data-stat="reunited">–</dd></div>
+    </dl>
   </section>
 
   <div class="wrap app-shell" id="app">

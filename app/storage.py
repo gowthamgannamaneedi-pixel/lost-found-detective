@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Protocol
 
-from .models import Category, Item, ItemKind, ItemStatus, Match, Notification
+from .models import Category, Item, ItemKind, ItemStatus, Match, MatchStatus, Notification
 
 
 class Repository(Protocol):
@@ -25,6 +25,11 @@ class Repository(Protocol):
     def matches_for_item(self, item_id: str) -> list[Match]: ...
     def add_notification(self, note: Notification) -> None: ...
     def notifications_for_item(self, item_id: str) -> list[Notification]: ...
+    def counts(self) -> dict[str, int]: ...
+
+
+def _empty_counts() -> dict[str, int]:
+    return {"open_lost": 0, "open_found": 0, "matches": 0, "reunited": 0}
 
 
 class InMemoryRepository:
@@ -89,6 +94,16 @@ class InMemoryRepository:
             notes = list(self._notes.get(item_id, []))
         notes.sort(key=lambda n: n.created_at, reverse=True)
         return notes
+
+    def counts(self) -> dict[str, int]:
+        result = _empty_counts()
+        with self._lock:
+            for item in self._items.values():
+                if item.status is ItemStatus.OPEN:
+                    result[f"open_{item.kind.value}"] += 1
+            result["matches"] = len(self._matches)
+            result["reunited"] = sum(m.status is MatchStatus.RECOVERED for m in self._matches.values())
+        return result
 
 
 class FirestoreRepository:
@@ -156,6 +171,20 @@ class FirestoreRepository:
         ]
         notes.sort(key=lambda n: n.created_at, reverse=True)
         return notes
+
+    @staticmethod
+    def _count(query) -> int:
+        """Server-side COUNT aggregation: no documents are downloaded."""
+        return int(query.count().get()[0][0].value)
+
+    def counts(self) -> dict[str, int]:
+        open_items = self._items.where("status", "==", ItemStatus.OPEN.value)
+        return {
+            "open_lost": self._count(open_items.where("kind", "==", ItemKind.LOST.value)),
+            "open_found": self._count(open_items.where("kind", "==", ItemKind.FOUND.value)),
+            "matches": self._count(self._matches),
+            "reunited": self._count(self._matches.where("status", "==", MatchStatus.RECOVERED.value)),
+        }
 
 
 def build_repository(backend: str, project: str | None) -> Repository:
