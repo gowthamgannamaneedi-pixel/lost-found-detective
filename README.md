@@ -96,6 +96,12 @@ gcloud run deploy lost-found-detective --source . --region $REGION \
   --set-secrets GEMINI_API_KEY=gemini-api-key:latest
 ```
 
+## Free alternative: Render
+
+`render.yaml` deploys the same container on Render's free plan: **New → Blueprint**,
+pick this repo, paste `GEMINI_API_KEY`. The free plan sleeps after 15 idle minutes
+and keeps data in memory only.
+
 ## API
 
 | Method | Path | Auth |

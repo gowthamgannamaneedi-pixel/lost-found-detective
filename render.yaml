@@ -1,0 +1,16 @@
+# Render Blueprint: free hosting alternative to Cloud Run.
+# Render > New > Blueprint > pick this repo. Paste GEMINI_API_KEY when asked.
+services:
+  - type: web
+    name: lost-found-detective
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: STORAGE_BACKEND
+        value: memory
