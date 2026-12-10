@@ -9,26 +9,41 @@ from enum import Enum
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,255}\.[A-Za-z]{2,24}$"
+PICKUP_CODE_PATTERN = r"^[A-Z0-9]+$"
+FUTURE_TOLERANCE = timedelta(hours=1)
+MIN_SECRET_LENGTH = 5
 
 
 def utcnow() -> datetime:
+    """Return the current time as a timezone-aware UTC datetime."""
     return datetime.now(UTC)
 
 
 def new_id() -> str:
+    """Return a random, URL-safe identifier."""
     return uuid.uuid4().hex
 
 
+def clean_text(value: str) -> str:
+    """Collapse runs of whitespace into single spaces and trim the ends."""
+    return " ".join(value.split())
+
+
 class ItemKind(str, Enum):
+    """Whether a report describes something lost or something found."""
+
     LOST = "lost"
     FOUND = "found"
 
     @property
     def opposite(self) -> ItemKind:
+        """The kind of report this one should be matched against."""
         return ItemKind.FOUND if self is ItemKind.LOST else ItemKind.LOST
 
 
 class Category(str, Enum):
+    """Broad item categories used for filtering and matching."""
+
     ELECTRONICS = "electronics"
     WALLET = "wallet"
     KEYS = "keys"
@@ -41,16 +56,35 @@ class Category(str, Enum):
 
 
 class ItemStatus(str, Enum):
+    """Lifecycle of a report."""
+
     OPEN = "open"
     RECOVERED = "recovered"
 
 
 class MatchStatus(str, Enum):
+    """Lifecycle of a proposed lost/found pairing."""
+
     PROPOSED = "proposed"
     VERIFYING = "verifying"
     VERIFIED = "verified"
     REJECTED = "rejected"
     RECOVERED = "recovered"
+
+    @property
+    def is_open(self) -> bool:
+        """True while the match can still lead to a handover."""
+        return self in {MatchStatus.PROPOSED, MatchStatus.VERIFYING}
+
+
+class AgentName(str, Enum):
+    """The agent responsible for a notification, shown on the case timeline."""
+
+    INTAKE = "intake"
+    MATCHING = "matching"
+    VERIFICATION = "verification"
+    RECOVERY = "recovery"
+    SYSTEM = "system"
 
 
 class ReportIn(BaseModel):
@@ -69,28 +103,35 @@ class ReportIn(BaseModel):
 
     @field_validator("title", "description", "location_name", "hidden_details")
     @classmethod
-    def _strip(cls, value: str) -> str:
-        return " ".join(value.split())
+    def _clean(cls, value: str) -> str:
+        return clean_text(value)
+
+    @field_validator("contact_email", mode="before")
+    @classmethod
+    def _trim_email(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("occurred_at")
     @classmethod
     def _not_future(cls, value: datetime) -> datetime:
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
-        if value > utcnow() + timedelta(hours=1):
+        if value > utcnow() + FUTURE_TOLERANCE:
             raise ValueError("occurred_at cannot be in the future")
         return value
 
     @model_validator(mode="after")
-    def _coords_together(self) -> ReportIn:
+    def _check_consistency(self) -> ReportIn:
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("latitude and longitude must be given together")
-        if self.kind is ItemKind.FOUND and len(self.hidden_details) < 5:
+        if self.kind is ItemKind.FOUND and len(self.hidden_details) < MIN_SECRET_LENGTH:
             raise ValueError("found reports need hidden_details: a detail only the real owner would know")
         return self
 
 
 class Item(BaseModel):
+    """A stored report, including private fields that are never shown publicly."""
+
     id: str = Field(default_factory=new_id)
     kind: ItemKind
     title: str
@@ -107,6 +148,13 @@ class Item(BaseModel):
     status: ItemStatus = ItemStatus.OPEN
     token_hash: str
     created_at: datetime = Field(default_factory=utcnow)
+
+    @property
+    def coordinates(self) -> tuple[float, float] | None:
+        """Latitude and longitude, if the reporter shared their location."""
+        if self.latitude is None or self.longitude is None:
+            return None
+        return self.latitude, self.longitude
 
 
 class PublicItem(BaseModel):
@@ -126,10 +174,13 @@ class PublicItem(BaseModel):
 
     @classmethod
     def of(cls, item: Item) -> PublicItem:
+        """Build the public view of an item, dropping every private field."""
         return cls(**item.model_dump(include=set(cls.model_fields)))
 
 
 class Match(BaseModel):
+    """A proposed pairing of a lost report with a found report."""
+
     id: str = Field(default_factory=new_id)
     lost_id: str
     found_id: str
@@ -143,26 +194,45 @@ class Match(BaseModel):
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
+    def touch(self) -> None:
+        """Record that the match changed just now."""
+        self.updated_at = utcnow()
+
 
 class Notification(BaseModel):
+    """A private message in one item's case inbox."""
+
     id: str = Field(default_factory=new_id)
     item_id: str
     message: str
-    agent: str = "system"  # which agent acted: intake, matching, verification, recovery
+    agent: AgentName = AgentName.SYSTEM
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class CaseCounts(BaseModel):
+    """Totals shown on the live case board."""
+
+    open_lost: int = 0
+    open_found: int = 0
+    matches: int = 0
+    reunited: int = 0
+
+
 class AnswersIn(BaseModel):
+    """A claimant's answers to the ownership questions."""
+
     answers: list[str] = Field(min_length=1, max_length=5)
 
     @field_validator("answers")
     @classmethod
     def _limit(cls, values: list[str]) -> list[str]:
-        cleaned = [" ".join(v.split())[:300] for v in values]
+        cleaned = [clean_text(v)[:300] for v in values]
         if not any(cleaned):
             raise ValueError("at least one answer is required")
         return cleaned
 
 
 class PickupIn(BaseModel):
-    pickup_code: str = Field(min_length=6, max_length=12, pattern=r"^[A-Z0-9]+$")
+    """The one-time code the owner shows the finder at handover."""
+
+    pickup_code: str = Field(min_length=6, max_length=12, pattern=PICKUP_CODE_PATTERN)

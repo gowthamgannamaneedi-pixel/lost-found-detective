@@ -21,5 +21,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Lint (ruff, incl. bandit security rules)
         run: ruff check . && ruff format --check .
+      - name: Type check (mypy --strict)
+        run: mypy
       - name: Tests with coverage
         run: pytest -q --cov --cov-report=term --cov-fail-under=85

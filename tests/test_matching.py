@@ -2,7 +2,18 @@ from datetime import timedelta
 
 import pytest
 
-from app.matching import haversine_km, overlap, score_pair, tokens, top_candidates
+from app.matching import (
+    OTHER_CATEGORY_CREDIT,
+    category_signal,
+    haversine_km,
+    location_signal,
+    overlap,
+    score_pair,
+    text_signal,
+    time_signal,
+    tokens,
+    top_candidates,
+)
 from app.models import Category, Item, ItemKind
 
 from .conftest import NOW
@@ -80,3 +91,12 @@ def test_top_candidates_only_opposite_kind_and_sorted():
     scores = [s.total for _, s in result]
     assert scores == sorted(scores, reverse=True)
     assert result[0][0].title == "Blue backpack"
+
+
+def test_each_signal_explains_itself():
+    lost = make(ItemKind.LOST, title="Blue Nike backpack")
+    found = make(ItemKind.FOUND, title="Nike backpack, blue", category=Category.OTHER)
+    assert category_signal(lost, found).value == OTHER_CATEGORY_CREDIT
+    assert "nike" in text_signal(lost, found).reason
+    assert time_signal(lost, found).reason.endswith("days apart")
+    assert location_signal(lost, found).reason == "similar location names"

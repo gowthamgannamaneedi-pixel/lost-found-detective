@@ -15,18 +15,18 @@ answer grading), **Firestore** (storage) and **Cloud Run** (hosting).
 
 | Parameter | Where to look |
 |---|---|
-| **Problem alignment** | Every part of the brief is an agent: images + text + time + place matching (`app/matching.py`, Gemini re-rank), ownership questions (`VerificationAgent`), notifications (`NotificationAgent`), recovery (pickup-code handover). Each case page shows an **agent activity timeline** of what each agent did. |
+| **Problem alignment** | Every part of the brief is an agent: images + text + time + place matching (`app/matching.py`, Gemini re-rank), ownership questions (`VerificationAgent`), notifications (`NotificationAgent`), recovery (`RecoveryAgent`, pickup-code handover). Each case page shows an **agent activity timeline** of what each agent did. |
 | **Google services** | Gemini 2.5 Flash for photo understanding, photo autofill, re-ranking, question writing and answer grading (`app/ai.py`); Firestore storage with server-side COUNT aggregations (`app/storage.py`); Cloud Run-ready Dockerfile. |
 | **Security** | Hashed manage tokens and pickup codes (constant-time compare), per-case and per-handover **brute-force lockouts**, request size cap before reading the body, image byte sniffing, strict CSP and headers, per-IP rate limit, prompt-injection guard, secret-leak check on generated questions, contacts shared only after verification. Ruff's bandit (`S`) rules run in CI. |
 | **Efficiency** | Cheap deterministic scoring first; Gemini only re-ranks the top 5. Gemini calls have a timeout and heuristic fallback. Stats are cached for 5 s and cleared on writes; Firestore counts are server-side. Gzip responses, year-long immutable caching for versioned assets, no front-end framework (no build, ~30 KB JS). Polling pauses in background tabs. |
-| **Testing** | 46 pytest tests (unit, API flow, security, AI parsing with a fake Gemini client), 90% coverage, run with lint on every push by GitHub Actions (`.github/workflows/ci.yml`). |
+| **Testing** | 61 pytest tests: agent and workflow unit tests, scoring signals, full API flows, security (lockouts, size limits, headers), AI parsing with a fake Gemini client. 93% coverage, enforced (`--cov-fail-under=85`) on every push by GitHub Actions (`.github/workflows/ci.yml`). |
 | **Accessibility** | Landmarks, skip link, labelled fields, ARIA tabs with arrow keys, `aria-live` updates, error summary that links to each invalid field, `aria-busy` on long actions, 44 px targets, WCAG AA contrast in both themes, reduced motion. |
-| **Code quality** | Typed Python, small single-purpose modules, a `Repository` protocol and an `AIProvider` protocol so storage and AI are swappable, Pydantic models, `ruff` lint + format enforced in CI. |
+| **Code quality** | One class per agent, a thin `Workflow` coordinator, routes split by resource, typed response models, one error class per failure, all user-facing text in `app/messages.py`, no magic numbers. `Repository` and `AIProvider` protocols make storage and AI swappable. CI enforces `mypy --strict`, `ruff` (docstrings, complexity ≤ 8, bandit security rules) and formatting. |
 
 ## The agentic workflow
 
 ```
-report ──► IntakeAgent ──► MatchingAgent ──► NotificationAgent
+report ──► IntakeAgent ──► MatchingAgent ──► NotificationAgent (used by every agent)
             (Gemini:        (1. deterministic      (in-app inbox for
              photo + text    score: category,       both sides)
              → attributes)   time, distance, words
@@ -47,10 +47,30 @@ owner clicks "This is mine" ──► VerificationAgent
 
 | Agent | File | Job |
 |---|---|---|
-| IntakeAgent | `app/agents.py` | Validates the report and extracts attributes from text and photo |
+| IntakeAgent | `app/agents.py` | Stores the report with attributes extracted from text and photo |
 | MatchingAgent | `app/agents.py`, `app/matching.py` | Cheap scoring of every open item, then Gemini re-ranks the top candidates |
-| VerificationAgent | `app/agents.py`, `app/ai.py` | Ownership quiz built from the finder's hidden details |
-| NotificationAgent | `app/agents.py` | Messages each side through its private case inbox |
+| VerificationAgent | `app/agents.py`, `app/ai.py` | Ownership quiz built from the finder's hidden details, graded with limited attempts |
+| RecoveryAgent | `app/agents.py` | Checks the pickup code, closes both reports and any rival claims |
+| NotificationAgent | `app/agents.py`, `app/messages.py` | Messages each side through its private case inbox, credited to the acting agent |
+
+### Code layout
+
+```
+app/
+  main.py         application factory: middleware, routes, static files
+  routes/         HTTP endpoints by resource: meta, items, cases
+  schemas.py      typed API responses (also the OpenAPI docs at /docs)
+  workflow.py     Workflow coordinator, AccessGuard (tokens + lockouts), CountsCache
+  agents.py       the five agents
+  matching.py     deterministic scoring signals
+  ai.py           AIProvider protocol, GeminiAI and HeuristicAI fallback
+  models.py       domain models and validation
+  storage.py      Repository protocol, in-memory and Firestore stores
+  security.py     hashing, rate limiting, lockouts, security headers
+  errors.py       domain errors with their HTTP status
+  messages.py     every notification text
+  config.py       settings from environment variables
+```
 
 If Gemini is not configured, times out or fails, every agent falls back to a
 deterministic heuristic, so the app keeps working.
@@ -81,7 +101,7 @@ keyboard support, `aria-live` status messages, focus moved to errors and results
 python -m venv .venv
 .venv/Scripts/activate          # Windows;  source .venv/bin/activate on macOS/Linux
 pip install -r requirements-dev.txt
-ruff check . && pytest --cov
+ruff check . && mypy && pytest --cov
 uvicorn app.main:app --reload --port 8080
 ```
 
