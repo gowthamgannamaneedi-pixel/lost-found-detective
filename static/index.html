@@ -4,154 +4,235 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Report lost or found items. AI matches them, verifies the real owner and helps return them.">
+  <meta name="theme-color" content="#0b0d1f">
   <title>Lost &amp; Found Detective</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2">
-  <script src="/static/app.js?v=2" defer></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23f5b942' stroke-width='3.5'/%3E%3Cpath d='M19 19l8 8' stroke='%23f5b942' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <script src="/static/app.js?v=3" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <h1><span aria-hidden="true">🔍</span> Lost &amp; Found Detective</h1>
-      <p class="tagline">Report it once. Our agents match, verify the owner and guide the handover.</p>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/" aria-label="Lost and Found Detective, home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <circle cx="13" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="3.5"/>
+          <path d="M19 19l8 8" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <span>Lost &amp; Found <strong>Detective</strong></span>
+      </a>
       <p class="engine" id="engine" aria-live="polite"></p>
     </div>
   </header>
 
-  <nav class="wrap tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="tab-report" aria-controls="panel-report" aria-selected="true">Report an item</button>
-    <button role="tab" id="tab-browse" aria-controls="panel-browse" aria-selected="false" tabindex="-1">Browse</button>
-    <button role="tab" id="tab-cases" aria-controls="panel-cases" aria-selected="false" tabindex="-1">My cases</button>
-  </nav>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="spotlight" aria-hidden="true"></div>
+    <div class="wrap hero-inner">
+      <p class="eyebrow">AI-powered recovery</p>
+      <h1 id="hero-title">Lost something? <span class="grad">Let's crack the case.</span></h1>
+      <p class="lede">Report it once. Our detective agents read your photo, hunt for matches, quiz claimants to prove ownership and guide a safe handover.</p>
+      <div class="cta-row">
+        <button type="button" class="btn btn-primary" data-start="lost">I lost something</button>
+        <button type="button" class="btn btn-ghost" data-start="found">I found something</button>
+      </div>
+      <ul class="stats" aria-label="Highlights">
+        <li><strong>4</strong> AI agents</li>
+        <li><strong>Photo</strong> understanding</li>
+        <li><strong>Secret-question</strong> ownership checks</li>
+      </ul>
+    </div>
+  </section>
 
-  <main id="main" class="wrap">
-    <div id="status" class="status" role="status" aria-live="polite"></div>
+  <section class="wrap steps" aria-labelledby="steps-title">
+    <h2 id="steps-title" class="section-title">How the case gets solved</h2>
+    <ol class="step-list">
+      <li class="step">
+        <span class="step-icon i1" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </span>
+        <h3>Report</h3>
+        <p>Describe the item, where and when. Add a photo and Gemini extracts colours, brands and marks.</p>
+      </li>
+      <li class="step">
+        <span class="step-icon i2" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+        <h3>Match</h3>
+        <p>We score every open report by place, time and details, then AI re-ranks the best suspects.</p>
+      </li>
+      <li class="step">
+        <span class="step-icon i3" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </span>
+        <h3>Verify</h3>
+        <p>The claimant answers questions built from a secret only the real owner knows.</p>
+      </li>
+      <li class="step">
+        <span class="step-icon i4" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </span>
+        <h3>Reunite</h3>
+        <p>Contacts are shared, and a one-time pickup code confirms the handover.</p>
+      </li>
+    </ol>
+  </section>
 
-    <!-- Report -->
-    <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" tabindex="0">
-      <h2>Report a lost or found item</h2>
-      <form id="report-form" novalidate>
-        <fieldset class="kind">
-          <legend>I have…</legend>
-          <label><input type="radio" name="kind" value="lost" checked> lost something</label>
-          <label><input type="radio" name="kind" value="found"> found something</label>
-        </fieldset>
+  <div class="wrap app-shell" id="app">
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-report" aria-controls="panel-report" aria-selected="true">Report an item</button>
+      <button role="tab" id="tab-browse" aria-controls="panel-browse" aria-selected="false" tabindex="-1">Browse</button>
+      <button role="tab" id="tab-cases" aria-controls="panel-cases" aria-selected="false" tabindex="-1">My cases</button>
+    </nav>
 
-        <div class="grid">
+    <main id="main" class="panel-card" tabindex="-1">
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <!-- Report -->
+      <section id="panel-report" role="tabpanel" aria-labelledby="tab-report" tabindex="0">
+        <h2>Open a new case</h2>
+        <form id="report-form" novalidate>
+          <fieldset class="kind">
+            <legend>What happened?</legend>
+            <div class="kind-options">
+              <label class="kind-card lost">
+                <input type="radio" name="kind" value="lost" checked>
+                <span class="kind-title">I lost something</span>
+                <span class="kind-sub">We'll alert you when it turns up</span>
+              </label>
+              <label class="kind-card found">
+                <input type="radio" name="kind" value="found">
+                <span class="kind-title">I found something</span>
+                <span class="kind-sub">We'll find and verify the owner</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="grid">
+            <div class="field">
+              <label for="title">Short title</label>
+              <input id="title" name="title" required minlength="3" maxlength="80" placeholder="Black leather wallet" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="category">Category</label>
+              <select id="category" name="category" required>
+                <option value="electronics">Electronics</option>
+                <option value="wallet">Wallet / purse</option>
+                <option value="keys">Keys</option>
+                <option value="bag">Bag</option>
+                <option value="id_card">ID card</option>
+                <option value="jewelry">Jewellery / watch</option>
+                <option value="clothing">Clothing</option>
+                <option value="documents">Documents</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+
           <div class="field">
-            <label for="title">Short title</label>
-            <input id="title" name="title" required minlength="3" maxlength="80" placeholder="Black leather wallet" autocomplete="off">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" required minlength="10" maxlength="1000" rows="3"
+              aria-describedby="description-hint" placeholder="Colour, brand, size, condition…"></textarea>
+            <p class="hint" id="description-hint">This is public, so keep secrets out of it.</p>
+          </div>
+
+          <div class="grid">
+            <div class="field">
+              <label for="location_name">Where</label>
+              <input id="location_name" name="location_name" required minlength="2" maxlength="120" placeholder="Library, 2nd floor">
+              <button type="button" class="link-button" id="use-location">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg>
+                Use my current location
+              </button>
+              <input type="hidden" name="latitude" id="latitude">
+              <input type="hidden" name="longitude" id="longitude">
+            </div>
+            <div class="field">
+              <label for="occurred_at">When</label>
+              <input id="occurred_at" name="occurred_at" type="datetime-local" required>
+            </div>
+          </div>
+
+          <div class="field secret" id="hidden-field" hidden>
+            <label for="hidden_details">Secret detail only the owner would know <span class="req">(required)</span></label>
+            <textarea id="hidden_details" name="hidden_details" maxlength="500" rows="2" aria-describedby="hidden-hint"
+              placeholder="e.g. lock-screen photo, a name written inside"></textarea>
+            <p class="hint" id="hidden-hint">Never shown publicly. We turn it into questions to quiz anyone claiming the item.</p>
+          </div>
+
+          <div class="grid">
+            <div class="field">
+              <label for="image">Photo <span class="req">(optional)</span></label>
+              <label class="dropzone" for="image">
+                <img id="image-preview" alt="" hidden>
+                <span class="dz-text" id="dz-text">Choose a photo: JPEG, PNG or WebP, up to 5 MB</span>
+              </label>
+              <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" aria-describedby="image-hint">
+              <p class="hint" id="image-hint">Analysed by Gemini, never stored.</p>
+            </div>
+            <div class="field">
+              <label for="contact_email">Your email</label>
+              <input id="contact_email" name="contact_email" type="email" required autocomplete="email" aria-describedby="email-hint" placeholder="you@example.com">
+              <p class="hint" id="email-hint">Shared only with a verified counterpart.</p>
+            </div>
+          </div>
+
+          <div id="form-errors" class="errors" role="alert" tabindex="-1" hidden></div>
+          <button type="submit" class="btn btn-primary btn-wide" id="submit-report">Submit report</button>
+        </form>
+
+        <div id="report-result" class="card success" hidden tabindex="-1"></div>
+      </section>
+
+      <!-- Browse -->
+      <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" tabindex="0" hidden>
+        <h2>Open cases</h2>
+        <form id="search-form" class="search" role="search">
+          <div class="field">
+            <label for="q">Search</label>
+            <input id="q" name="q" type="search" maxlength="100" placeholder="blue backpack">
           </div>
           <div class="field">
-            <label for="category">Category</label>
-            <select id="category" name="category" required>
-              <option value="electronics">Electronics</option>
-              <option value="wallet">Wallet / purse</option>
-              <option value="keys">Keys</option>
-              <option value="bag">Bag</option>
-              <option value="id_card">ID card</option>
-              <option value="jewelry">Jewellery / watch</option>
-              <option value="clothing">Clothing</option>
-              <option value="documents">Documents</option>
-              <option value="other">Other</option>
+            <label for="filter-kind">Type</label>
+            <select id="filter-kind" name="kind">
+              <option value="">All</option>
+              <option value="lost">Lost</option>
+              <option value="found">Found</option>
             </select>
           </div>
-        </div>
-
-        <div class="field">
-          <label for="description">Description</label>
-          <textarea id="description" name="description" required minlength="10" maxlength="1000" rows="3"
-            aria-describedby="description-hint"></textarea>
-          <p class="hint" id="description-hint">Colour, brand, size, condition. Public: don't include secrets here.</p>
-        </div>
-
-        <div class="grid">
-          <div class="field">
-            <label for="location_name">Where</label>
-            <input id="location_name" name="location_name" required minlength="2" maxlength="120" placeholder="Library, 2nd floor">
-            <button type="button" class="link-button" id="use-location">Use my current location</button>
-            <input type="hidden" name="latitude" id="latitude">
-            <input type="hidden" name="longitude" id="longitude">
-          </div>
-          <div class="field">
-            <label for="occurred_at">When</label>
-            <input id="occurred_at" name="occurred_at" type="datetime-local" required>
-          </div>
-        </div>
-
-        <div class="field" id="hidden-field" hidden>
-          <label for="hidden_details">Secret detail only the owner would know <span class="req">(required)</span></label>
-          <textarea id="hidden_details" name="hidden_details" maxlength="500" rows="2" aria-describedby="hidden-hint"></textarea>
-          <p class="hint" id="hidden-hint">E.g. the lock-screen photo, a name inside, what's in the pockets. Never shown publicly: we use it to quiz claimants.</p>
-        </div>
-
-        <div class="grid">
-          <div class="field">
-            <label for="image">Photo (optional)</label>
-            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hint">
-            <p class="hint" id="image-hint">JPEG, PNG or WebP, up to 5 MB. Analysed by AI, not stored.</p>
-          </div>
-          <div class="field">
-            <label for="contact_email">Your email</label>
-            <input id="contact_email" name="contact_email" type="email" required autocomplete="email" aria-describedby="email-hint">
-            <p class="hint" id="email-hint">Shared only with a verified counterpart.</p>
-          </div>
-        </div>
-
-        <div id="form-errors" class="errors" role="alert" tabindex="-1" hidden></div>
-        <button type="submit" class="primary" id="submit-report">Submit report</button>
-      </form>
-
-      <div id="report-result" class="card success" hidden tabindex="-1"></div>
-    </section>
-
-    <!-- Browse -->
-    <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" tabindex="0" hidden>
-      <h2>Browse open reports</h2>
-      <form id="search-form" class="search" role="search">
-        <div class="field">
-          <label for="q">Search</label>
-          <input id="q" name="q" type="search" maxlength="100" placeholder="blue backpack">
-        </div>
-        <div class="field">
-          <label for="filter-kind">Type</label>
-          <select id="filter-kind" name="kind">
-            <option value="">All</option>
-            <option value="lost">Lost</option>
-            <option value="found">Found</option>
-          </select>
-        </div>
-        <button type="submit" class="primary">Search</button>
-      </form>
-      <ul id="results" class="results" aria-live="polite"></ul>
-    </section>
-
-    <!-- Cases -->
-    <section id="panel-cases" role="tabpanel" aria-labelledby="tab-cases" tabindex="0" hidden>
-      <h2>My cases</h2>
-      <p class="hint">Cases you reported on this device are listed here. You can also open one with its ID and token.</p>
-      <ul id="saved-cases" class="saved"></ul>
-      <details>
-        <summary>Open a case with ID and token</summary>
-        <form id="open-case-form" class="grid">
-          <div class="field">
-            <label for="case-id">Case ID</label>
-            <input id="case-id" required pattern="[a-f0-9]{32}" autocomplete="off">
-          </div>
-          <div class="field">
-            <label for="case-token">Manage token</label>
-            <input id="case-token" required autocomplete="off">
-          </div>
-          <button type="submit" class="primary">Open case</button>
+          <button type="submit" class="btn btn-primary">Search</button>
         </form>
-      </details>
-      <div id="case-view"></div>
-    </section>
-  </main>
+        <ul id="results" class="results" aria-live="polite"></ul>
+      </section>
 
-  <footer class="wrap site-footer">
-    <p>Built for PromptWars with Gemini, Firestore and Cloud Run.</p>
+      <!-- Cases -->
+      <section id="panel-cases" role="tabpanel" aria-labelledby="tab-cases" tabindex="0" hidden>
+        <h2>My cases</h2>
+        <p class="hint">Cases you reported on this device appear here. You can also open one with its ID and token.</p>
+        <ul id="saved-cases" class="saved"></ul>
+        <details>
+          <summary>Open a case with ID and token</summary>
+          <form id="open-case-form" class="grid">
+            <div class="field">
+              <label for="case-id">Case ID</label>
+              <input id="case-id" required pattern="[a-f0-9]{32}" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="case-token">Manage token</label>
+              <input id="case-token" required autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-primary">Open case</button>
+          </form>
+        </details>
+        <div id="case-view"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Built for PromptWars with Gemini · Firestore · Cloud Run</p>
+    </div>
   </footer>
 </body>
 </html>

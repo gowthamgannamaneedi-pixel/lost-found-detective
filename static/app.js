@@ -96,6 +96,29 @@ function syncKind() {
 }
 reportForm.addEventListener("change", (e) => { if (e.target.name === "kind") syncKind(); });
 
+// Hero buttons jump straight into the right kind of report.
+for (const button of document.querySelectorAll("[data-start]")) {
+  button.addEventListener("click", () => {
+    selectTab($("#tab-report"), false);
+    reportForm.querySelector(`input[name="kind"][value="${button.dataset.start}"]`).checked = true;
+    syncKind();
+    $("#app").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    $("#title").focus({ preventScroll: true });
+  });
+}
+
+// Photo preview (local only, never uploaded until submit).
+let previewUrl = null;
+function setPreview(file) {
+  const img = $("#image-preview");
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = file ? URL.createObjectURL(file) : null;
+  img.hidden = !file;
+  if (file) img.src = previewUrl; else img.removeAttribute("src");
+  $("#dz-text").textContent = file ? `${file.name}. Click to change.` : "Choose a photo: JPEG, PNG or WebP, up to 5 MB";
+}
+$("#image").addEventListener("change", (e) => setPreview(e.target.files[0] || null));
+
 function defaultWhen() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -149,6 +172,7 @@ reportForm.addEventListener("submit", async (event) => {
     saveCase({ id: data.item.id, token: data.manage_token, title: data.item.title, kind: data.item.kind });
     renderReportResult(data);
     reportForm.reset();
+    setPreview(null);
     syncKind();
     defaultWhen();
   } catch (error) {
@@ -171,7 +195,7 @@ function renderReportResult(data) {
     el("dl", { class: "secrets" },
       el("dt", {}, "Case ID"), el("dd", {}, el("code", {}, data.item.id)),
       el("dt", {}, "Manage token"), el("dd", {}, el("code", {}, data.manage_token))),
-    el("button", { class: "primary", type: "button", onclick: () => openCase(data.item.id, data.manage_token) }, "Open my case")
+    el("button", { class: "btn btn-primary", type: "button", onclick: () => openCase(data.item.id, data.manage_token) }, "Open my case")
   );
   box.hidden = false;
   box.focus();
@@ -265,11 +289,15 @@ function renderCase({ item, matches, notifications }) {
 
 function matchCard(match, me) {
   const other = match.counterpart;
+  const pct = Math.round(match.score * 100);
+  const fill = el("span");
+  fill.style.width = `${pct}%`; // CSSOM style is allowed by our CSP
   const body = el("li", { class: `match ${match.status}` },
     el("p", { class: "match-head" },
       el("strong", {}, other ? other.title : "Item"),
-      el("span", { class: "score" }, `${Math.round(match.score * 100)}% match`),
+      el("span", { class: "score" }, `${pct}% match`),
       el("span", { class: `pill ${match.status}` }, match.status)),
+    el("div", { class: "meter", role: "img", "aria-label": `Match confidence ${pct} percent` }, fill),
     other ? el("p", {}, other.description) : null,
     other ? el("p", { class: "meta" }, `${other.location_name} · ${formatDate(other.occurred_at)}`) : null,
     match.reasons.length ? el("p", { class: "meta" }, "Why: " + match.reasons.join("; ")) : null,
@@ -277,7 +305,7 @@ function matchCard(match, me) {
   );
 
   if (me.kind === "lost" && match.status === "proposed") {
-    body.append(el("button", { class: "primary", type: "button", onclick: () => startVerification(match.id) }, "This is mine: verify"));
+    body.append(el("button", { class: "btn btn-primary", type: "button", onclick: () => startVerification(match.id) }, "This is mine: verify"));
   }
   if (me.kind === "lost" && match.status === "verifying") {
     body.append(answersForm(match));
@@ -306,7 +334,7 @@ function answersForm(match) {
       el("div", { class: "field" },
         el("label", { for: `a-${match.id}-${i}` }, q),
         el("input", { id: `a-${match.id}-${i}`, name: "answer", maxlength: "300", required: true, autocomplete: "off" }))),
-    el("button", { class: "primary", type: "submit" }, "Submit answers"));
+    el("button", { class: "btn btn-primary", type: "submit" }, "Submit answers"));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const answers = [...form.querySelectorAll("input")].map((i) => i.value.trim());
@@ -340,7 +368,7 @@ function pickupForm(match) {
     el("div", { class: "field" },
       el("label", { for: id }, "Owner's pickup code"),
       el("input", { id, required: true, maxlength: "12", autocomplete: "off", pattern: "[A-Za-z0-9]{6,12}" })),
-    el("button", { class: "primary", type: "submit" }, "Confirm handover"));
+    el("button", { class: "btn btn-primary", type: "submit" }, "Confirm handover"));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
