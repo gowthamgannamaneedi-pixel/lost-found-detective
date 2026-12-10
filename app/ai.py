@@ -227,8 +227,7 @@ class GeminiAI:
             "likely it is the SAME physical item. Consider contradictions (different "
             "colour, brand, model) as strong evidence against. Shape: "
             '{"ranks": [{"id": string, "confidence": number 0-1, "reason": string}]}\n'
-            f"ITEM: {_report(item)}\nCANDIDATES:\n"
-            + "\n".join(_report(c) for c in candidates)
+            f"ITEM: {_report(item)}\nCANDIDATES:\n" + "\n".join(_report(c) for c in candidates)
         )
         valid = {c.id for c in candidates}
         try:
@@ -272,7 +271,7 @@ class GeminiAI:
         prompt = (
             "Decide whether the claimant's answers show they are the real owner, by "
             "comparing them with the finder's SECRET details. Vague or generic answers "
-            "must fail. Shape: {\"passed\": boolean, \"confidence\": number 0-1}\n"
+            'must fail. Shape: {"passed": boolean, "confidence": number 0-1}\n'
             f"<report>SECRET: {json.dumps(found.hidden_details)}</report>\n"
             f"<report>QUESTIONS: {json.dumps(questions)}</report>\n"
             f"<report>ANSWERS: {json.dumps(answers)}</report>"

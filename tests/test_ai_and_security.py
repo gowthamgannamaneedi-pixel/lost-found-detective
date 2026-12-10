@@ -45,11 +45,15 @@ def test_heuristic_questions_do_not_leak():
 
 
 def test_gemini_questions_that_leak_are_dropped():
-    ai = fake_gemini({"items": [
-        {"question": "Is there a golden retriever in it?", "answer": "golden retriever photo"},
-        {"question": "What card is inside the wallet?", "answer": "a metro card"},
-        {"question": "What photo is inside?", "answer": "golden retriever"},
-    ]})
+    ai = fake_gemini(
+        {
+            "items": [
+                {"question": "Is there a golden retriever in it?", "answer": "golden retriever photo"},
+                {"question": "What card is inside the wallet?", "answer": "a metro card"},
+                {"question": "What photo is inside?", "answer": "golden retriever"},
+            ]
+        }
+    )
     # The first two contain words from their own answers, so they are dropped.
     assert ai.questions(FOUND) == ["What photo is inside?"]
 
@@ -120,7 +124,9 @@ def test_rate_limiter_window():
 
 
 def test_gemini_describe_cleans_output():
-    ai = fake_gemini({"title": "  Red   umbrella ", "category": "UMBRELLAS", "description": "Red folding umbrella with a wooden handle"})
+    ai = fake_gemini(
+        {"title": "  Red   umbrella ", "category": "UMBRELLAS", "description": "Red folding umbrella, wooden handle"}
+    )
     result = ai.describe(b"x", "image/png")
     assert result.title == "Red umbrella"
     assert result.category is Category.OTHER  # unknown category falls back
@@ -129,3 +135,15 @@ def test_gemini_describe_cleans_output():
 def test_gemini_describe_rejects_thin_or_failed_output():
     assert fake_gemini({"title": "x", "category": "bag", "description": "bag"}).describe(b"x", "image/png") is None
     assert fake_gemini(FutureTimeout()).describe(b"x", "image/png") is None
+
+
+def test_failure_tracker_locks_and_expires():
+    from app.security import FailureTracker
+
+    tracker = FailureTracker(max_failures=3, window_s=60)
+    for t in range(3):
+        assert not tracker.locked("case:1", now=t)
+        tracker.record("case:1", now=t)
+    assert tracker.locked("case:1", now=5)
+    assert not tracker.locked("case:2", now=5)  # other cases unaffected
+    assert not tracker.locked("case:1", now=200)  # lockout expires

@@ -133,6 +133,7 @@ $("#autofill").addEventListener("click", async () => {
   const form = new FormData();
   form.append("image", file);
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   button.lastChild.textContent = " Reading your photo…";
   announce("Gemini is reading your photo…");
   try {
@@ -151,6 +152,7 @@ $("#autofill").addEventListener("click", async () => {
     announce(error.message);
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
     button.lastChild.textContent = " Autofill from photo";
   }
 });
@@ -176,9 +178,17 @@ $("#use-location").addEventListener("click", () => {
   );
 });
 
-function showErrors(messages) {
+// Each error links to its field, so keyboard and screen-reader users can jump straight to it.
+function showErrors(errors) {
   const box = $("#form-errors");
-  box.replaceChildren(el("p", {}, "Please fix the following:"), el("ul", {}, messages.map((m) => el("li", {}, m))));
+  const items = errors.map(({ id, text }) => {
+    const field = id && document.getElementById(id);
+    if (!field) return el("li", {}, text);
+    field.setAttribute("aria-invalid", "true");
+    return el("li", {}, el("a", { href: `#${id}`, onclick: (e) => { e.preventDefault(); field.focus(); } }, text));
+  });
+  const count = `${errors.length} problem${errors.length > 1 ? "s" : ""}`;
+  box.replaceChildren(el("p", {}, `Please fix ${count}:`), el("ul", {}, items));
   box.hidden = false;
   box.focus();
 }
@@ -190,8 +200,7 @@ reportForm.addEventListener("submit", async (event) => {
 
   if (!reportForm.checkValidity()) {
     const invalid = [...reportForm.elements].filter((f) => f.willValidate && !f.validity.valid);
-    invalid.forEach((f) => f.setAttribute("aria-invalid", "true"));
-    showErrors(invalid.map((f) => `${f.labels?.[0]?.textContent.trim() || f.name}: ${f.validationMessage}`));
+    showErrors(invalid.map((f) => ({ id: f.id, text: `${f.labels?.[0]?.textContent.trim() || f.name}: ${f.validationMessage}` })));
     return;
   }
 
@@ -201,6 +210,7 @@ reportForm.addEventListener("submit", async (event) => {
 
   const button = $("#submit-report");
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   button.textContent = "Analysing and matching…";
   announce("Submitting your report. Our agents are analysing and searching for matches.");
   try {
@@ -214,9 +224,12 @@ reportForm.addEventListener("submit", async (event) => {
     syncKind();
     defaultWhen();
   } catch (error) {
-    showErrors(Array.isArray(error.details) ? error.details.map((d) => `${d.field}: ${d.message}`) : [error.message]);
+    showErrors(Array.isArray(error.details)
+      ? error.details.map((d) => ({ id: d.field, text: `${d.field.replaceAll("_", " ")}: ${d.message}` }))
+      : [{ text: error.message }]);
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
     button.textContent = "Submit report";
   }
 });
@@ -292,6 +305,14 @@ $("#open-case-form").addEventListener("submit", (event) => {
 
 let currentCase = null;
 
+const AGENT_LABELS = {
+  intake: "Intake agent",
+  matching: "Matching agent",
+  verification: "Verification agent",
+  recovery: "Recovery agent",
+  system: "System",
+};
+
 async function openCase(id, token) {
   selectTab($("#tab-cases"), false);
   currentCase = { id, token };
@@ -317,9 +338,14 @@ function renderCase({ item, matches, notifications }) {
       matches.length
         ? el("ol", { class: "matches" }, matches.map((m) => matchCard(m, item)))
         : el("p", {}, "No matches yet."),
-      el("h4", {}, "Notifications"),
-      el("ul", { class: "notes" }, notifications.map((n) =>
-        el("li", {}, el("time", { datetime: n.created_at }, formatDate(n.created_at)), " ", n.message)))
+      el("h4", {}, "Agent activity"),
+      el("ol", { class: "timeline" }, notifications.map((n) => {
+        const agent = AGENT_LABELS[n.agent] ? n.agent : "system";
+        return el("li", { class: `tl-item tl-${agent}` },
+          el("span", { class: "tl-agent" }, AGENT_LABELS[agent]),
+          el("time", { datetime: n.created_at }, formatDate(n.created_at)),
+          el("p", {}, n.message));
+      }))
     )
   );
   heading.focus();

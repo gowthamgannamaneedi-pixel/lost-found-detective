@@ -77,11 +77,7 @@ class InMemoryRepository:
 
     def matches_for_item(self, item_id: str) -> list[Match]:
         with self._lock:
-            found = [
-                m.model_copy()
-                for m in self._matches.values()
-                if item_id in (m.lost_id, m.found_id)
-            ]
+            found = [m.model_copy() for m in self._matches.values() if item_id in (m.lost_id, m.found_id)]
         found.sort(key=lambda m: m.score, reverse=True)
         return found
 
@@ -165,10 +161,7 @@ class FirestoreRepository:
         self._notes.document(note.id).set(self._dump(note))
 
     def notifications_for_item(self, item_id: str) -> list[Notification]:
-        notes = [
-            Notification.model_validate(s.to_dict())
-            for s in self._notes.where("item_id", "==", item_id).stream()
-        ]
+        notes = [Notification.model_validate(s.to_dict()) for s in self._notes.where("item_id", "==", item_id).stream()]
         notes.sort(key=lambda n: n.created_at, reverse=True)
         return notes
 

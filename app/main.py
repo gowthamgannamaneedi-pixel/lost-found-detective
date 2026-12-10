@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -29,7 +30,13 @@ from .models import (
     PublicItem,
     ReportIn,
 )
-from .security import RateLimiter, RateLimitMiddleware, SecurityHeadersMiddleware, sniff_image
+from .security import (
+    BodySizeLimitMiddleware,
+    RateLimiter,
+    RateLimitMiddleware,
+    SecurityHeadersMiddleware,
+    sniff_image,
+)
 from .storage import Repository, build_repository
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -92,6 +99,8 @@ def create_app(
     )
     app.add_middleware(RateLimitMiddleware, limiter=RateLimiter(settings.rate_limit_per_minute))
     app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(GZipMiddleware, minimum_size=512)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_upload_bytes + 64 * 1024)
     app.state.workflow = wf
 
     @app.exception_handler(WorkflowError)
@@ -133,7 +142,7 @@ def create_app(
         data, mime = read_image(image)
         suggestion = ai.describe(data, mime)
         if suggestion is None:
-            raise HTTPException(503, detail="Photo autofill isn't available right now. Please fill in the form yourself.")
+            raise HTTPException(503, detail="Photo autofill isn't available right now. Please fill in the form.")
         return {
             "title": suggestion.title,
             "category": suggestion.category.value,
@@ -206,7 +215,7 @@ def create_app(
             "item": PublicItem.of(me).model_dump(mode="json"),
             "matches": [_case_match(m, me, wf) for m in repo.matches_for_item(me.id)],
             "notifications": [
-                {"message": n.message, "created_at": n.created_at.isoformat()}
+                {"message": n.message, "agent": n.agent, "created_at": n.created_at.isoformat()}
                 for n in repo.notifications_for_item(me.id)
             ],
         }

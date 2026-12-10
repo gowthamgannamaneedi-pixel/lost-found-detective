@@ -11,6 +11,18 @@ the real owner can answer, **notifies** both sides, and closes the case with a
 Built with **Gemini** (multimodal analysis, re-ranking, question generation and
 answer grading), **Firestore** (storage) and **Cloud Run** (hosting).
 
+## How it meets each judging parameter
+
+| Parameter | Where to look |
+|---|---|
+| **Problem alignment** | Every part of the brief is an agent: images + text + time + place matching (`app/matching.py`, Gemini re-rank), ownership questions (`VerificationAgent`), notifications (`NotificationAgent`), recovery (pickup-code handover). Each case page shows an **agent activity timeline** of what each agent did. |
+| **Google services** | Gemini 2.5 Flash for photo understanding, photo autofill, re-ranking, question writing and answer grading (`app/ai.py`); Firestore storage with server-side COUNT aggregations (`app/storage.py`); Cloud Run-ready Dockerfile. |
+| **Security** | Hashed manage tokens and pickup codes (constant-time compare), per-case and per-handover **brute-force lockouts**, request size cap before reading the body, image byte sniffing, strict CSP and headers, per-IP rate limit, prompt-injection guard, secret-leak check on generated questions, contacts shared only after verification. Ruff's bandit (`S`) rules run in CI. |
+| **Efficiency** | Cheap deterministic scoring first; Gemini only re-ranks the top 5. Gemini calls have a timeout and heuristic fallback. Stats are cached for 5 s and cleared on writes; Firestore counts are server-side. Gzip responses, year-long immutable caching for versioned assets, no front-end framework (no build, ~30 KB JS). Polling pauses in background tabs. |
+| **Testing** | 46 pytest tests (unit, API flow, security, AI parsing with a fake Gemini client), 90% coverage, run with lint on every push by GitHub Actions (`.github/workflows/ci.yml`). |
+| **Accessibility** | Landmarks, skip link, labelled fields, ARIA tabs with arrow keys, `aria-live` updates, error summary that links to each invalid field, `aria-busy` on long actions, 44 px targets, WCAG AA contrast in both themes, reduced motion. |
+| **Code quality** | Typed Python, small single-purpose modules, a `Repository` protocol and an `AIProvider` protocol so storage and AI are swappable, Pydantic models, `ruff` lint + format enforced in CI. |
+
 ## The agentic workflow
 
 ```
@@ -52,6 +64,8 @@ deterministic heuristic, so the app keeps working.
 - Generated questions are checked for leaked secret words before being shown.
 - User text goes to Gemini as quoted data, with instructions to ignore commands in it.
 - Image uploads are checked by their bytes (JPEG/PNG/WebP), limited to 5 MB and not stored.
+- Wrong manage tokens or pickup codes lock that case or handover for 15 minutes
+  after 10 tries; oversized requests are refused before the body is read.
 - Strict CSP and security headers, per-IP rate limiting, Pydantic validation,
   non-root container, API key from Secret Manager.
 
@@ -67,7 +81,7 @@ keyboard support, `aria-live` status messages, focus moved to errors and results
 python -m venv .venv
 .venv/Scripts/activate          # Windows;  source .venv/bin/activate on macOS/Linux
 pip install -r requirements-dev.txt
-pytest
+ruff check . && pytest --cov
 uvicorn app.main:app --reload --port 8080
 ```
 

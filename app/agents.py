@@ -22,7 +22,7 @@ from .models import (
     ReportIn,
     utcnow,
 )
-from .security import hash_secret, new_pickup_code, new_token, secret_matches
+from .security import FailureTracker, hash_secret, new_pickup_code, new_token, secret_matches
 from .storage import Repository
 
 log = logging.getLogger(__name__)
@@ -88,9 +88,9 @@ class NotificationAgent:
     def __init__(self, repo: Repository) -> None:
         self.repo = repo
 
-    def send(self, item_id: str, message: str) -> None:
-        self.repo.add_notification(Notification(item_id=item_id, message=message))
-        log.info("notification", extra={"item_id": item_id})
+    def send(self, item_id: str, message: str, agent: str = "system") -> None:
+        self.repo.add_notification(Notification(item_id=item_id, message=message, agent=agent))
+        log.info("notification from %s agent", agent, extra={"item_id": item_id})
 
 
 class VerificationAgent:
@@ -122,11 +122,16 @@ class Workflow:
         self.matcher = MatchingAgent(repo, ai, settings.match_threshold)
         self.verifier = VerificationAgent(ai, settings.max_verification_attempts)
         self.notifier = NotificationAgent(repo)
+        self.failures = FailureTracker()
 
     # ----- access control -------------------------------------------------
     def authorize(self, item_id: str, token: str | None) -> Item:
+        key = f"case:{item_id}"
+        if self.failures.locked(key):
+            raise WorkflowError(429, "Too many wrong tokens for this case. Try again in 15 minutes.")
         item = self.repo.get_item(item_id)
         if item is None or not secret_matches(token, item.token_hash):
+            self.failures.record(key)
             # Same answer for "no such item" and "wrong token": no enumeration.
             raise WorkflowError(404, "Item not found or token invalid.")
         return item
@@ -142,10 +147,17 @@ class Workflow:
         item, token = self.intake.run(report, image, mime)
         self.repo.add_item(item)
         matches = self.matcher.run(item)
+        details = ", ".join(item.attributes[:6]) or "the key details"
+        source = "report and photo" if image else "report"
+        self.notifier.send(item.id, f"Read your {source} and picked out: {details}.", agent="intake")
         for match in matches:
             self._announce_match(match)
         if not matches:
-            self.notifier.send(item.id, "Report received. We'll notify you here when a likely match appears.")
+            self.notifier.send(
+                item.id,
+                "Searched all open reports: no strong match yet. I'll check again whenever a new report arrives.",
+                agent="matching",
+            )
         return ReportResult(item, token, matches)
 
     def _announce_match(self, match: Match) -> None:
@@ -153,10 +165,12 @@ class Workflow:
         self.notifier.send(
             match.lost_id,
             f"Possible match found ({pct}% confidence). Answer a few questions to prove it's yours.",
+            agent="matching",
         )
         self.notifier.send(
             match.found_id,
             f"An owner may have reported the item you found ({pct}% confidence). We'll verify them first.",
+            agent="matching",
         )
 
     def start_verification(self, match_id: str, lost: Item) -> Match:
@@ -169,6 +183,11 @@ class Workflow:
                 raise WorkflowError(409, "This found item is no longer available.")
             match.questions = self.verifier.questions_for(found)
             match.status = MatchStatus.VERIFYING
+            self.notifier.send(
+                found.id,
+                f"A claimant is answering {len(match.questions)} ownership questions built from your secret detail.",
+                agent="verification",
+            )
             match.updated_at = utcnow()
             self.repo.update_match(match)
         return match
@@ -192,11 +211,13 @@ class Workflow:
                 lost.id,
                 f"Verified! Contact the finder at {found.contact_email} to arrange pickup "
                 "and show them your pickup code.",
+                agent="verification",
             )
             self.notifier.send(
                 found.id,
                 f"The owner was verified. They'll contact you from {lost.contact_email}. "
                 "Ask for their pickup code and confirm it here when you hand the item over.",
+                agent="verification",
             )
             return match, code
 
@@ -205,7 +226,9 @@ class Workflow:
         if left <= 0:
             match.status = MatchStatus.REJECTED
             match.feedback = "Verification failed too many times. This match is closed."
-            self.notifier.send(found.id, "A claim on your item failed verification and was closed.")
+            self.notifier.send(
+                found.id, "A claim on your item failed verification and was closed.", agent="verification"
+            )
         else:
             match.feedback = f"Those answers didn't match. {left} attempt(s) left."
         self.repo.update_match(match)
@@ -215,7 +238,11 @@ class Workflow:
         match = self._match_for(match_id, found, "found_id")
         if match.status is not MatchStatus.VERIFIED:
             raise WorkflowError(409, "Only verified matches can be handed over.")
+        key = f"pickup:{match.id}"
+        if self.failures.locked(key):
+            raise WorkflowError(429, "Too many wrong pickup codes. Try again in 15 minutes.")
         if not secret_matches(code, match.pickup_code_hash):
+            self.failures.record(key)
             raise WorkflowError(400, "That pickup code is not correct.")
 
         match.status = MatchStatus.RECOVERED
@@ -226,7 +253,7 @@ class Workflow:
             if item is not None:
                 item.status = ItemStatus.RECOVERED
                 self.repo.update_item(item)
-                self.notifier.send(item_id, "Item handed over. Case closed. Thank you!")
+                self.notifier.send(item_id, "Item handed over. Case closed. Thank you!", agent="recovery")
             for other in self.repo.matches_for_item(item_id):
                 if other.id != match.id and other.status in OPEN_MATCH_STATES:
                     other.status = MatchStatus.REJECTED

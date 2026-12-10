@@ -87,11 +87,14 @@ def test_full_recovery_flow(client):
     pickup = f"/api/cases/{found['item']['id']}/matches/{match['id']}/pickup"
     finder_auth = {"X-Manage-Token": found["manage_token"]}
     # The lost owner cannot confirm the handover themselves.
-    assert client.post(
-        f"/api/cases/{lost['item']['id']}/matches/{match['id']}/pickup",
-        headers=lost_auth,
-        json={"pickup_code": code},
-    ).status_code == 404
+    assert (
+        client.post(
+            f"/api/cases/{lost['item']['id']}/matches/{match['id']}/pickup",
+            headers=lost_auth,
+            json={"pickup_code": code},
+        ).status_code
+        == 404
+    )
     assert client.post(pickup, headers=finder_auth, json={"pickup_code": "ZZZZZZZZ"}).status_code == 400
     done = client.post(pickup, headers=finder_auth, json={"pickup_code": code})
     assert done.json()["status"] == "recovered"
@@ -237,10 +240,58 @@ def test_stats_follow_the_case_lifecycle(client):
     base = f"/api/cases/{lost['item']['id']}/matches/{match['id']}"
     auth = {"X-Manage-Token": lost["manage_token"]}
     client.post(f"{base}/verify", headers=auth)
-    code = client.post(f"{base}/answers", headers=auth, json={"answers": ["metro card, golden retriever dog photo"]}).json()["pickup_code"]
+    answers = {"answers": ["metro card, golden retriever dog photo"]}
+    code = client.post(f"{base}/answers", headers=auth, json=answers).json()["pickup_code"]
     client.post(
         f"/api/cases/{found['item']['id']}/matches/{match['id']}/pickup",
         headers={"X-Manage-Token": found["manage_token"]},
         json={"pickup_code": code},
     )
     assert client.get("/api/stats").json() == {"open_lost": 0, "open_found": 0, "matches": 1, "reunited": 1}
+
+
+def test_wrong_tokens_lock_the_case_temporarily(client):
+    lost = report(client, lost_form())
+    item_id = lost["item"]["id"]
+    for _ in range(10):
+        assert case(client, item_id, "wrong-token").status_code == 404
+    locked = case(client, item_id, lost["manage_token"])
+    assert locked.status_code == 429  # even the right token waits out the lockout
+
+
+def test_wrong_pickup_codes_lock_the_handover(client):
+    lost = report(client, lost_form())
+    found = report(client, found_form())
+    match = case(client, lost["item"]["id"], lost["manage_token"]).json()["matches"][0]
+    auth = {"X-Manage-Token": lost["manage_token"]}
+    base = f"/api/cases/{lost['item']['id']}/matches/{match['id']}"
+    client.post(f"{base}/verify", headers=auth)
+    answers = {"answers": ["metro card, golden retriever dog photo"]}
+    code = client.post(f"{base}/answers", headers=auth, json=answers).json()["pickup_code"]
+    pickup = f"/api/cases/{found['item']['id']}/matches/{match['id']}/pickup"
+    finder = {"X-Manage-Token": found["manage_token"]}
+    for _ in range(10):
+        assert client.post(pickup, headers=finder, json={"pickup_code": "WRONG123"}).status_code == 400
+    assert client.post(pickup, headers=finder, json={"pickup_code": code}).status_code == 429
+
+
+def test_oversized_request_rejected_before_reading(client, settings):
+    too_big = str(settings.max_upload_bytes + 10**6)
+    response = client.post("/api/items", content=b"x", headers={"Content-Length": too_big})
+    assert response.status_code == 413
+
+
+def test_agent_timeline_names_each_agent(client):
+    lost = report(client, lost_form())
+    report(client, found_form())
+    notes = case(client, lost["item"]["id"], lost["manage_token"]).json()["notifications"]
+    agents = {n["agent"] for n in notes}
+    assert {"intake", "matching"} <= agents
+
+
+def test_responses_are_compressed_and_assets_cached(client):
+    listing = client.get("/api/items", headers={"Accept-Encoding": "gzip"})
+    assert listing.headers["Cache-Control"] == "no-store"
+    big = client.get("/static/app.js?v=6", headers={"Accept-Encoding": "gzip"})
+    assert big.headers.get("Content-Encoding") == "gzip"
+    assert "immutable" in big.headers["Cache-Control"]

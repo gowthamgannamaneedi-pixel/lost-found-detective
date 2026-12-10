@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.main import create_app
 from app.storage import InMemoryRepository
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 def lost_form(**overrides) -> dict:

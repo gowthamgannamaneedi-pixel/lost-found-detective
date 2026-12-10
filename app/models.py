@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -12,7 +12,7 @@ EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,255}\.[A-Za-z]{2,24}$"
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def new_id() -> str:
@@ -24,7 +24,7 @@ class ItemKind(str, Enum):
     FOUND = "found"
 
     @property
-    def opposite(self) -> "ItemKind":
+    def opposite(self) -> ItemKind:
         return ItemKind.FOUND if self is ItemKind.LOST else ItemKind.LOST
 
 
@@ -76,19 +76,17 @@ class ReportIn(BaseModel):
     @classmethod
     def _not_future(cls, value: datetime) -> datetime:
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
+            value = value.replace(tzinfo=UTC)
         if value > utcnow() + timedelta(hours=1):
             raise ValueError("occurred_at cannot be in the future")
         return value
 
     @model_validator(mode="after")
-    def _coords_together(self) -> "ReportIn":
+    def _coords_together(self) -> ReportIn:
         if (self.latitude is None) != (self.longitude is None):
             raise ValueError("latitude and longitude must be given together")
         if self.kind is ItemKind.FOUND and len(self.hidden_details) < 5:
-            raise ValueError(
-                "found reports need hidden_details: a detail only the real owner would know"
-            )
+            raise ValueError("found reports need hidden_details: a detail only the real owner would know")
         return self
 
 
@@ -127,7 +125,7 @@ class PublicItem(BaseModel):
     created_at: datetime
 
     @classmethod
-    def of(cls, item: Item) -> "PublicItem":
+    def of(cls, item: Item) -> PublicItem:
         return cls(**item.model_dump(include=set(cls.model_fields)))
 
 
@@ -150,6 +148,7 @@ class Notification(BaseModel):
     id: str = Field(default_factory=new_id)
     item_id: str
     message: str
+    agent: str = "system"  # which agent acted: intake, matching, verification, recovery
     created_at: datetime = Field(default_factory=utcnow)
 
 

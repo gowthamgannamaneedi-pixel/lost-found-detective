@@ -32,7 +32,7 @@
     --border: #dcd6f5;
     --text: #17183a;
     --muted: #4f5378;
-    --amber: #b8760f;
+    --amber: #9a6200;
     --coral: #c2364a;
     --mint: #0f8a5f;
     --violet: #5b48d6;
@@ -353,6 +353,20 @@ code { font-family: ui-monospace, Consolas, monospace; background: var(--surface
 .pill.rejected { color: var(--coral); background: color-mix(in srgb, var(--coral) 15%, transparent); }
 .feedback { font-weight: 600; }
 .answers { margin-top: 12px; }
+.timeline { list-style: none; margin: 6px 0 0; padding: 0 0 0 22px; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+.tl-item { position: relative; padding: 0 0 18px; --dot: var(--muted); }
+.tl-item::before {
+  content: ""; position: absolute; left: -21px; top: 5px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--dot); box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot) 22%, transparent);
+}
+.tl-item p { margin: 2px 0 0; }
+.tl-item time { color: var(--muted); font-size: .8rem; margin-left: 8px; }
+.tl-agent { font-weight: 700; font-size: .85rem; color: var(--dot); }
+.tl-intake { --dot: var(--sky); }
+.tl-matching { --dot: var(--amber); }
+.tl-verification { --dot: var(--violet); }
+.tl-recovery { --dot: var(--mint); }
 .notes li { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .notes li:last-child { border-bottom: 0; }
 .notes time { display: block; color: var(--muted); font-size: .8rem; }
@@ -377,3 +391,5 @@ summary { cursor: pointer; min-height: 44px; display: flex; align-items: center;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.errors a { color: inherit; font-weight: 600; text-decoration: underline; }

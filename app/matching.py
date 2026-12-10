@@ -21,8 +21,7 @@ CLOCK_SKEW = timedelta(hours=24)
 
 STOPWORDS = frozenset(
     """a an and are as at be by for from has have i in is it its my near of on or
-    our that the this to was were with lost found left dropped picked item"""
-    .split()
+    our that the this to was were with lost found left dropped picked item""".split()
 )
 _TOKEN = re.compile(r"[a-z0-9]+")
 
@@ -102,9 +101,7 @@ def score_pair(lost: Item, found: Item) -> Score:
     return Score(round(min(1.0, total), 4), reasons)
 
 
-def top_candidates(
-    item: Item, pool: list[Item], limit: int = 5, floor: float = 0.25
-) -> list[tuple[Item, Score]]:
+def top_candidates(item: Item, pool: list[Item], limit: int = 5, floor: float = 0.25) -> list[tuple[Item, Score]]:
     """Best `limit` items of the opposite kind whose score reaches `floor`."""
     scored: list[tuple[Item, Score]] = []
     for other in pool:
