@@ -292,6 +292,6 @@ def test_agent_timeline_names_each_agent(client):
 def test_responses_are_compressed_and_assets_cached(client):
     listing = client.get("/api/items", headers={"Accept-Encoding": "gzip"})
     assert listing.headers["Cache-Control"] == "no-store"
-    big = client.get("/static/app.js?v=6", headers={"Accept-Encoding": "gzip"})
+    big = client.get("/static/js/report.js?v=7", headers={"Accept-Encoding": "gzip"})
     assert big.headers.get("Content-Encoding") == "gzip"
     assert "immutable" in big.headers["Cache-Control"]

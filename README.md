@@ -21,7 +21,7 @@ answer grading), **Firestore** (storage) and **Cloud Run** (hosting).
 | **Efficiency** | Cheap deterministic scoring first; Gemini only re-ranks the top 5. Gemini calls have a timeout and heuristic fallback. Stats are cached for 5 s and cleared on writes; Firestore counts are server-side. Gzip responses, year-long immutable caching for versioned assets, no front-end framework (no build, ~30 KB JS). Polling pauses in background tabs. |
 | **Testing** | 61 pytest tests: agent and workflow unit tests, scoring signals, full API flows, security (lockouts, size limits, headers), AI parsing with a fake Gemini client. 93% coverage, enforced (`--cov-fail-under=85`) on every push by GitHub Actions (`.github/workflows/ci.yml`). |
 | **Accessibility** | Landmarks, skip link, labelled fields, ARIA tabs with arrow keys, `aria-live` updates, error summary that links to each invalid field, `aria-busy` on long actions, 44 px targets, WCAG AA contrast in both themes, reduced motion. |
-| **Code quality** | One class per agent, a thin `Workflow` coordinator, routes split by resource, typed response models, one error class per failure, all user-facing text in `app/messages.py`, no magic numbers. `Repository` and `AIProvider` protocols make storage and AI swappable. CI enforces `mypy --strict`, `ruff` (docstrings, complexity ≤ 8, bandit security rules) and formatting. |
+| **Code quality** | One class per agent, a thin `Workflow` coordinator, routes split by resource, typed response models, one error class per failure, all user-facing text in `app/messages.py`, no magic numbers. `Repository` and `AIProvider` protocols make storage and AI swappable. The front end is split into ES modules with JSDoc. CI enforces `mypy --strict`, `ruff` (docstrings, complexity ≤ 8, bandit security rules), formatting, and ESLint for the front end (complexity ≤ 8, no `innerHTML`). |
 
 ## The agentic workflow
 
@@ -70,6 +70,18 @@ app/
   errors.py       domain errors with their HTTP status
   messages.py     every notification text
   config.py       settings from environment variables
+static/
+  index.html      single page, no framework and no build step
+  styles.css      theme (dark and light), layout, motion (respects reduced motion)
+  js/main.js      entry point: wires the modules together
+  js/report.js    report form, photo preview, Gemini photo autofill
+  js/case-view.js private case: matches, verification, handover, agent timeline
+  js/browse.js    search of open reports
+  js/board.js     live case board
+  js/tabs.js      accessible tabs
+  js/api.js       the only module that calls the server
+  js/store.js     cases saved on this device
+  js/dom.js       safe DOM helpers (text only, never HTML)
 ```
 
 If Gemini is not configured, times out or fails, every agent falls back to a
@@ -102,6 +114,7 @@ python -m venv .venv
 .venv/Scripts/activate          # Windows;  source .venv/bin/activate on macOS/Linux
 pip install -r requirements-dev.txt
 ruff check . && mypy && pytest --cov
+npm ci && npm run lint          # front-end lint (optional)
 uvicorn app.main:app --reload --port 8080
 ```
 

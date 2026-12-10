@@ -25,3 +25,15 @@ jobs:
         run: mypy
       - name: Tests with coverage
         run: pytest -q --cov --cov-report=term --cov-fail-under=85
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Lint front end (ESLint)
+        run: npm run lint
