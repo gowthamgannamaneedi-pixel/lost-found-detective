@@ -104,6 +104,29 @@ def create_app(
     def info() -> dict:
         return {"ai": ai.name, "storage": settings.storage_backend, "categories": [c.value for c in Category]}
 
+    def read_image(upload: UploadFile) -> tuple[bytes, str]:
+        """Read an upload within the size limit and confirm it is really an image."""
+        data = upload.file.read(settings.max_upload_bytes + 1)
+        if len(data) > settings.max_upload_bytes:
+            raise HTTPException(413, detail="Image is too large (max 5 MB).")
+        mime = sniff_image(data)
+        if mime is None:
+            raise HTTPException(415, detail="Image must be a JPEG, PNG or WebP file.")
+        return data, mime
+
+    @app.post("/api/autofill")
+    def autofill(image: Annotated[UploadFile, File()]) -> dict:
+        """Suggest title, category and description from a photo. Nothing is stored."""
+        data, mime = read_image(image)
+        suggestion = ai.describe(data, mime)
+        if suggestion is None:
+            raise HTTPException(503, detail="Photo autofill isn't available right now. Please fill in the form yourself.")
+        return {
+            "title": suggestion.title,
+            "category": suggestion.category.value,
+            "description": suggestion.description,
+        }
+
     @app.post("/api/items", status_code=201)
     def create_item(
         kind: Annotated[str, Form()],
@@ -134,15 +157,7 @@ def create_app(
         except ValidationError as exc:
             raise HTTPException(422, detail=_errors(exc)) from None
 
-        data, mime = None, None
-        if image is not None and image.filename:
-            data = image.file.read(settings.max_upload_bytes + 1)
-            if len(data) > settings.max_upload_bytes:
-                raise HTTPException(413, detail="Image is too large (max 5 MB).")
-            mime = sniff_image(data)
-            if mime is None:
-                raise HTTPException(415, detail="Image must be a JPEG, PNG or WebP file.")
-
+        data, mime = read_image(image) if image is not None and image.filename else (None, None)
         result = wf.report(report, data, mime)
         return {
             "item": PublicItem.of(result.item).model_dump(mode="json"),

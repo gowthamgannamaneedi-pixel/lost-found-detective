@@ -117,3 +117,15 @@ def test_rate_limiter_window():
     assert not limiter.allow("ip", now=2)
     assert limiter.allow("other", now=2)
     assert limiter.allow("ip", now=62)
+
+
+def test_gemini_describe_cleans_output():
+    ai = fake_gemini({"title": "  Red   umbrella ", "category": "UMBRELLAS", "description": "Red folding umbrella with a wooden handle"})
+    result = ai.describe(b"x", "image/png")
+    assert result.title == "Red umbrella"
+    assert result.category is Category.OTHER  # unknown category falls back
+
+
+def test_gemini_describe_rejects_thin_or_failed_output():
+    assert fake_gemini({"title": "x", "category": "bag", "description": "bag"}).describe(b"x", "image/png") is None
+    assert fake_gemini(FutureTimeout()).describe(b"x", "image/png") is None

@@ -235,6 +235,23 @@ legend { font-weight: 600; margin-bottom: 10px; padding: 0; }
 .field:has(#image:focus-visible) .dropzone { outline: 3px solid var(--focus); outline-offset: 3px; }
 .dropzone img { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; }
 
+.photo-row { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
+.photo-row .dropzone { flex: 1 1 260px; }
+.btn-ai {
+  color: #fff; flex: 0 0 auto;
+  background: linear-gradient(135deg, #7b61ff, #9d8cff 50%, #5cc8ff);
+  box-shadow: 0 10px 28px rgba(123, 97, 255, 0.35);
+}
+.btn-ai svg { width: 20px; height: 20px; }
+.btn-ai:disabled { opacity: .75; cursor: progress; transform: none; }
+@media (max-width: 600px) { .btn-ai { flex: 1 1 100%; } }
+
+.ai-filled { animation: ai-glow 2.2s ease-out; }
+@keyframes ai-glow {
+  0%, 30% { border-color: var(--violet); box-shadow: 0 0 0 4px color-mix(in srgb, var(--violet) 35%, transparent); }
+  100% { box-shadow: none; }
+}
+
 .errors {
   color: var(--error); border: 1.5px solid var(--error); border-radius: var(--radius-sm);
   padding: 10px 16px; margin-bottom: 16px; background: color-mix(in srgb, var(--error) 8%, transparent);

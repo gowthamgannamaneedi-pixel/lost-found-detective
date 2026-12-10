@@ -119,6 +119,42 @@ function setPreview(file) {
 }
 $("#image").addEventListener("change", (e) => setPreview(e.target.files[0] || null));
 
+// ---------- AI photo autofill ----------
+let aiAvailable = false;
+function syncAutofill() {
+  $("#autofill").hidden = !(aiAvailable && $("#image").files.length);
+}
+$("#image").addEventListener("change", syncAutofill);
+
+$("#autofill").addEventListener("click", async () => {
+  const button = $("#autofill");
+  const file = $("#image").files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("image", file);
+  button.disabled = true;
+  button.lastChild.textContent = " Reading your photo…";
+  announce("Gemini is reading your photo…");
+  try {
+    const data = await api("/api/autofill", { method: "POST", form });
+    const filled = [["#title", data.title], ["#category", data.category], ["#description", data.description]];
+    for (const [sel, value] of filled) {
+      const field = $(sel);
+      field.value = value;
+      field.classList.remove("ai-filled");
+      void field.offsetWidth; // restart the highlight animation
+      field.classList.add("ai-filled");
+    }
+    announce("Filled in title, category and description from your photo. Please check them.");
+    $("#title").focus();
+  } catch (error) {
+    announce(error.message);
+  } finally {
+    button.disabled = false;
+    button.lastChild.textContent = " Autofill from photo";
+  }
+});
+
 function defaultWhen() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -173,6 +209,7 @@ reportForm.addEventListener("submit", async (event) => {
     renderReportResult(data);
     reportForm.reset();
     setPreview(null);
+    syncAutofill();
     syncKind();
     defaultWhen();
   } catch (error) {
@@ -386,7 +423,11 @@ function pickupForm(match) {
 
 // ---------- start ----------
 api("/api/info")
-  .then((info) => { $("#engine").textContent = info.ai === "gemini" ? "Powered by Gemini" : "Running in offline matching mode"; })
+  .then((info) => {
+    aiAvailable = info.ai === "gemini";
+    $("#engine").textContent = aiAvailable ? "Powered by Gemini" : "Running in offline matching mode";
+    syncAutofill();
+  })
   .catch(() => {});
 syncKind();
 defaultWhen();

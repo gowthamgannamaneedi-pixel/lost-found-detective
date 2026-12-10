@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#0b0d1f">
   <title>Lost &amp; Found Detective</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23f5b942' stroke-width='3.5'/%3E%3Cpath d='M19 19l8 8' stroke='%23f5b942' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/styles.css?v=3">
-  <script src="/static/app.js?v=3" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=4">
+  <script src="/static/app.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -108,6 +108,22 @@
             </div>
           </fieldset>
 
+          <div class="field photo-block">
+            <label for="image">Start with a photo <span class="req">(optional)</span></label>
+            <div class="photo-row">
+              <label class="dropzone" for="image">
+                <img id="image-preview" alt="" hidden>
+                <span class="dz-text" id="dz-text">Choose a photo: JPEG, PNG or WebP, up to 5 MB</span>
+              </label>
+              <button type="button" class="btn btn-ai" id="autofill" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z" fill="currentColor"/></svg>
+                Autofill from photo
+              </button>
+            </div>
+            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" aria-describedby="image-hint">
+            <p class="hint" id="image-hint">Gemini can fill in the title, category and description for you. Photos are never stored.</p>
+          </div>
+
           <div class="grid">
             <div class="field">
               <label for="title">Short title</label>
@@ -161,15 +177,6 @@
           </div>
 
           <div class="grid">
-            <div class="field">
-              <label for="image">Photo <span class="req">(optional)</span></label>
-              <label class="dropzone" for="image">
-                <img id="image-preview" alt="" hidden>
-                <span class="dz-text" id="dz-text">Choose a photo: JPEG, PNG or WebP, up to 5 MB</span>
-              </label>
-              <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" aria-describedby="image-hint">
-              <p class="hint" id="image-hint">Analysed by Gemini, never stored.</p>
-            </div>
             <div class="field">
               <label for="contact_email">Your email</label>
               <input id="contact_email" name="contact_email" type="email" required autocomplete="email" aria-describedby="email-hint" placeholder="you@example.com">

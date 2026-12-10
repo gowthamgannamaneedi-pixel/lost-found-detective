@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from app.ai import HeuristicAI
+
 from .conftest import NOW, found_form, lost_form
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -184,3 +186,42 @@ def test_rate_limit(settings, repo):
     limited = TestClient(create_app(settings=replace(settings, rate_limit_per_minute=2), repo=repo, ai=HeuristicAI()))
     codes = [limited.post("/api/items", data=lost_form()).status_code for _ in range(3)]
     assert codes == [201, 201, 429]
+
+
+class DescribingAI(HeuristicAI):
+    """Heuristic AI that can also 'read' photos, for autofill tests."""
+
+    name = "fake-gemini"
+
+    def describe(self, image, mime):
+        from app.ai import Description
+        from app.models import Category
+
+        return Description("Blue water bottle", Category.OTHER, "Blue steel bottle with a dent near the cap")
+
+
+def test_autofill_returns_suggestions(settings, repo):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    client = TestClient(create_app(settings=settings, repo=repo, ai=DescribingAI()))
+    response = client.post("/api/autofill", files={"image": ("b.png", PNG, "image/png")})
+    assert response.status_code == 200
+    assert response.json() == {
+        "title": "Blue water bottle",
+        "category": "other",
+        "description": "Blue steel bottle with a dent near the cap",
+    }
+    assert repo.list_items() == []  # nothing is stored
+
+
+def test_autofill_unavailable_without_model(client):
+    response = client.post("/api/autofill", files={"image": ("b.png", PNG, "image/png")})
+    assert response.status_code == 503
+
+
+def test_autofill_rejects_non_images(client):
+    response = client.post("/api/autofill", files={"image": ("b.png", b"not an image", "image/png")})
+    assert response.status_code == 415
+    assert client.post("/api/autofill").status_code == 422
