@@ -1,0 +1,8 @@
+# Vercel serves only the static front end; the API runs on Render.
+app/
+tests/
+requirements*.txt
+Dockerfile
+render.yaml
+pytest.ini
+.env*

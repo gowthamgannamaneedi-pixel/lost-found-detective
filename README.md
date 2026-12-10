@@ -102,6 +102,12 @@ gcloud run deploy lost-found-detective --source . --region $REGION \
 pick this repo, paste `GEMINI_API_KEY`. The free plan sleeps after 15 idle minutes
 and keeps data in memory only.
 
+## Front end on Vercel
+
+`vercel.json` serves `static/` from Vercel's CDN and forwards `/api/*` to the
+Render back end, so the browser talks to one origin and no CORS is needed.
+Import the repo in Vercel with the default settings.
+
 ## API
 
 | Method | Path | Auth |
